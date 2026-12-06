@@ -5,15 +5,15 @@ Every run produces two files in `downloads/`:
 
 | File | What it's for |
 | --- | --- |
-| `ukaab-1.0.0.aab` | **Upload this to Google Play** (Android App Bundle) |
-| `ukaab-1.0.0.apk` | Install directly on a phone to test |
+| `ukaab-latest.aab` | **Upload this to Google Play** (Android App Bundle) |
+| `ukaab-1.0.1.apk` | Install directly on a phone to test |
 | `ukaab-latest.aab` / `.apk` | Always the newest build |
 
-Download from the website: <https://wisdom9116.github.io/UkAaB/downloads/ukaab-1.0.0.apk>
+Download from the website: <https://wisdom9116.github.io/UkAaB/downloads/ukaab-1.0.1.apk>
 (repo path: `downloads/`)
 
 - **Package name:** `com.ukaab.tips`
-- **Version:** 1.0.0 (versionCode 1)
+- **Version:** 1.0.1 (versionCode 2)
 - **Signed with:** `android-twa/upload-key.p12` (upload key, keep safe)
 - **Certificate SHA-256:** `FF:C9:71:72:A0:6C:93:39:D3:99:FD:D6:4E:BD:CF:5F:B2:ED:01:DD:F1:87:B9:E0:64:94:73:2D:2A:5E:C6:06`
 - **Type:** Trusted Web Activity — the app is the website in fullscreen, so one
@@ -136,6 +136,18 @@ git push
 *App integrity* → *App signing* → request an upload-key reset (a few days).
 
 ---
+
+## If the app says "keeps stopping"
+
+Version 1.0.0 crashed on launch: its splash screen tried to draw the adaptive
+icon as a bitmap, which Android cannot do. **1.0.1 fixes it.** If you still see
+the message:
+
+1. Uninstall the old app first (the version code changed, so install over it — but
+   if it is stuck, uninstall then reinstall).
+2. Install `downloads/ukaab-1.0.1.apk`.
+3. The app now falls back to your normal browser if the phone has no
+   Chrome/Custom Tabs engine, instead of crashing.
 
 ## Why a Trusted Web Activity?
 
