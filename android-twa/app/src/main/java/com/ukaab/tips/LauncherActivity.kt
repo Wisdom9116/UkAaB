@@ -9,6 +9,6 @@ import com.google.androidbrowserhelper.trusted.LauncherActivity
  * the web app in fullscreen, no browser UI, using the same code base as the site.
  */
 class LauncherActivity : LauncherActivity() {
-    override fun getLaunchUrl(): Uri =
+    override fun getLaunchUrl(): Uri? =
         Uri.parse("https://wisdom9116.github.io/UkAaB/")
 }
