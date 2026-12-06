@@ -181,7 +181,7 @@
         url: BASE,
         logo: {
           "@type": "ImageObject",
-          url: BASE + "assets/img/icon-512.png",
+          url: BASE + "assets/img/profile-512.png",
           width: 512,
           height: 512,
         },
