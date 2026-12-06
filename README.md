@@ -194,3 +194,34 @@ or add a `CNAME` file containing just the domain. Finish with
 18+. Tips are opinions, not financial advice or guarantees. Never stake more than
 you can afford to lose. If gambling is causing harm, contact your national support
 service — in the UK, [BeGambleAware](https://www.begambleaware.org).
+
+## 📱 The app (PWA)
+
+The site doubles as an installable app — no app store, no fees, works on Android,
+iPhone, Windows, Mac and Linux.
+
+- **Android / Chrome:** menu → *Install app* (or the "Install UkAaB" button on the home page)
+- **iPhone / iPad:** Safari → Share → *Add to Home Screen*
+- **Desktop:** install icon in the address bar
+
+Once installed it opens fullscreen with the ⚽ icon, has its own app shortcuts
+(Tips / Results / Leaderboard on long-press), and works offline — tips you already
+loaded stay readable with no signal.
+
+| File | Purpose |
+| --- | --- |
+| `manifest.webmanifest` | app name, icons, colours, shortcuts |
+| `sw.js` | service worker: offline cache, network-first for tips |
+| `assets/js/pwa.js` | install button + iOS instructions + update prompt |
+| `assets/img/icon-*.png` | app icons (192 / 512 / maskable / apple-touch) |
+
+### Publishing to an app store (optional, costs money)
+
+- **Google Play:** ~$25 one-off. Wrap with [PWABuilder](https://pwabuilder.com) or
+  [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (Trusted Web Activity),
+  then upload the generated `.aab`.
+- **Apple App Store:** $99/year, and Apple rejects thin wrappers — not worth it for
+  this. iPhone users install via Safari → *Add to Home Screen* instead.
+- **Amazon / Huawei / Samsung** stores have their own free-ish programmes.
+
+The PWA covers every platform for free, which is why it is the default here.

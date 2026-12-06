@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="UkAaB">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a1a12"/>
+      <stop offset="55%" stop-color="#05070c"/>
+      <stop offset="100%" stop-color="#04120b"/>
+    </linearGradient>
+    <linearGradient id="ball" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#7bfcb6"/>
+      <stop offset="45%" stop-color="#3ddc84"/>
+      <stop offset="100%" stop-color="#128a45"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#3ddc84" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#3ddc84" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+
+  <!-- pitch centre circle, subtle -->
+  <circle cx="256" cy="246" r="150" fill="none" stroke="#3ddc84" stroke-opacity="0.16" stroke-width="3"/>
+  <line x1="256" y1="96" x2="256" y2="396" stroke="#3ddc84" stroke-opacity="0.1" stroke-width="3"/>
+
+  <!-- football -->
+  <g transform="translate(256 246)">
+    <circle r="118" fill="url(#ball)"/>
+    <circle r="118" fill="none" stroke="#04140a" stroke-opacity="0.35" stroke-width="6"/>
+    <g fill="#04140a" fill-opacity="0.88">
+      <path d="M0 -58 L52 -18 L32 46 L-32 46 L-52 -18 Z"/>
+      <path d="M0 -118 L24 -92 L0 -70 L-24 -92 Z"/>
+      <path d="M104 -56 L72 -44 L62 -78 L94 -88 Z"/>
+      <path d="M-104 -56 L-94 -88 L-62 -78 L-72 -44 Z"/>
+      <path d="M64 96 L40 68 L64 44 L88 68 Z"/>
+      <path d="M-64 96 L-88 68 L-64 44 L-40 68 Z"/>
+    </g>
+  </g>
+
+  <!-- accent arc -->
+  <path d="M96 404 Q256 452 416 404" fill="none" stroke="#3ddc84" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round"/>
+</svg>

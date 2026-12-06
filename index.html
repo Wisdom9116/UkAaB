@@ -17,6 +17,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="UkAaB" />
   <link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body data-page="home">
@@ -45,6 +52,11 @@
             <a class="btn btn-ghost btn-sm" id="share-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
             <a class="btn btn-ghost btn-sm" id="share-tg" href="#" target="_blank" rel="noopener">Telegram</a>
             <button class="btn btn-ghost btn-sm" id="share-native" type="button" hidden>Share…</button>
+          </div>
+          <div class="share-row" id="install-row" hidden>
+            <span class="share-label">Get the app</span>
+            <button class="btn btn-primary btn-sm" id="install-app" type="button">⬇️ Install UkAaB</button>
+            <span class="small muted">Adds an icon to your home screen · opens fullscreen · works offline</span>
           </div>
           <div class="hero-trust">
             <span>📊 <b>Transparent</b> ROI</span>
@@ -171,6 +183,7 @@
   <script src="data/tips.js"></script>
   <script src="assets/js/content.js"></script>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/pwa.js"></script>
   <style>
     @media (max-width: 900px) {
       .split { grid-template-columns: 1fr !important; }

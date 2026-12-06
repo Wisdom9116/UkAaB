@@ -1626,3 +1626,61 @@ select.field option {
   color: var(--muted-2);
   margin-right: 4px;
 }
+
+/* ---------------- Install / PWA ---------------- */
+
+.pwa-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(2, 4, 8, 0.78);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.pwa-sheet {
+  width: 100%;
+  max-width: 26rem;
+  background: linear-gradient(180deg, #0b1219, #070b11);
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+
+.pwa-sheet h3 {
+  font-size: 19px;
+  margin-bottom: 10px;
+}
+
+.pwa-sheet p {
+  font-size: 14px;
+  color: #b9c5d5;
+  margin-bottom: 10px;
+}
+
+.pwa-sheet ol {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  color: #b9c5d5;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.pwa-sheet .pwa-close {
+  width: 100%;
+  margin-top: 6px;
+}
+
+@media (display-mode: standalone) {
+  .site-header {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .site-footer,
+  .pwa-sheet {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
