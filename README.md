@@ -5,6 +5,7 @@ against the final score, and let the site calculate the public hit rate, profit 
 from the full tip history.
 
 **Live site:** https://wisdom9116.github.io/UkAaB/
+**Short share link (free):** https://is.gd/ukaabtips — see [SHARE.md](SHARE.md)
 
 ---
 

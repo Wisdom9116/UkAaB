@@ -1605,3 +1605,24 @@ select.field option {
   color: #c9d4e2;
   max-width: 46rem;
 }
+
+/* ---------------- Share row (hero) ---------------- */
+
+.share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.share-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  margin-right: 4px;
+}

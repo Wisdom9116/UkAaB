@@ -1049,3 +1049,53 @@
     start();
   }
 })();
+
+/* =========================================================
+   Share bar — copy link / WhatsApp / Telegram / native share
+   ========================================================= */
+(function () {
+  "use strict";
+
+  function wire() {
+    var copyBtn = document.getElementById("copy-link");
+    if (!copyBtn) return;
+
+    var url = location.href.split("#")[0];
+    var text = "Free football betting tips with a public record — every pick posted before kick-off.";
+
+    copyBtn.addEventListener("click", function () {
+      var done = function () {
+        copyBtn.textContent = "✅ Copied";
+        setTimeout(function () {
+          copyBtn.textContent = "🔗 Copy link";
+        }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(function () {
+          window.prompt("Copy this link:", url);
+        });
+      } else {
+        window.prompt("Copy this link:", url);
+      }
+    });
+
+    var wa = document.getElementById("share-wa");
+    if (wa) wa.href = "https://wa.me/?text=" + encodeURIComponent(text + " " + url);
+
+    var tg = document.getElementById("share-tg");
+    if (tg)
+      tg.href =
+        "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text);
+
+    var nativeBtn = document.getElementById("share-native");
+    if (nativeBtn && navigator.share) {
+      nativeBtn.hidden = false;
+      nativeBtn.addEventListener("click", function () {
+        navigator.share({ title: "UkAaB — Football Tips", text: text, url: url }).catch(function () {});
+      });
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+})();
