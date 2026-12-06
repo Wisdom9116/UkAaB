@@ -30,6 +30,7 @@ STATIC_URLS = [
     ("ukaab-tips.html", "0.8", "weekly"),
     ("leaderboard.html", "0.7", "weekly"),
     ("about.html", "0.6", "monthly"),
+    ("links.html", "0.5", "monthly"),
     ("privacy.html", "0.3", "yearly"),
 ]
 
