@@ -53,11 +53,15 @@
             <a class="btn btn-ghost btn-sm" id="share-tg" href="#" target="_blank" rel="noopener">Telegram</a>
             <button class="btn btn-ghost btn-sm" id="share-native" type="button" hidden>Share…</button>
           </div>
-          <div class="share-row" id="install-row" hidden>
+          <div class="share-row" id="install-row">
             <span class="share-label">Get the app</span>
-            <button class="btn btn-primary btn-sm" id="install-app" type="button">⬇️ Install UkAaB</button>
-            <a class="btn btn-ghost btn-sm" href="downloads/ukaab-latest.apk" download>Download Android APK</a>
-            <span class="small muted">Adds an icon to your home screen · opens fullscreen · works offline</span>
+            <a class="btn btn-primary btn-sm" id="android-download"
+               href="https://wisdom9116.github.io/UkAaB/downloads/ukaab-1.0.0.apk"
+               download rel="noopener">⬇️ Download for Android</a>
+            <button class="btn btn-ghost btn-sm" id="install-app" type="button" hidden>Add to home screen</button>
+            <span class="small muted" id="install-hint">
+              Free Android app · 4.7 MB · no Play Store needed
+            </span>
           </div>
           <div class="hero-trust">
             <span>📊 <b>Transparent</b> ROI</span>
@@ -173,6 +177,7 @@
           <div class="actions">
             <a href="tips.html" class="btn btn-primary">Browse the feed</a>
             <a href="about.html" class="btn btn-ghost">How I pick</a>
+            <a href="downloads/ukaab-latest.apk" class="btn btn-ghost" download>🤖 Get the Android app</a>
           </div>
         </div>
       </div>

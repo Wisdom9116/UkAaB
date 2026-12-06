@@ -32,13 +32,16 @@
   });
 
   function showInstallUI() {
-    var row = document.getElementById("install-row");
-    if (row) row.hidden = false;
+    var btn = document.getElementById("install-app");
+    if (btn) {
+      btn.hidden = false;
+      btn.textContent = "Add to home screen";
+    }
   }
 
   function hideInstallUI() {
-    var row = document.getElementById("install-row");
-    if (row) row.hidden = true;
+    var btn = document.getElementById("install-app");
+    if (btn) btn.hidden = true;
   }
 
   function toast(msg) {
@@ -135,8 +138,17 @@
       openHelp();
     });
 
-    // iOS never fires beforeinstallprompt — show the button anyway
-    if (isIOS) showInstallUI();
+    // iOS never fires beforeinstallprompt. Apple users can't install an APK,
+    // so promote "Add to Home Screen" there and keep the APK as a footnote.
+    if (isIOS) {
+      var apk = document.getElementById("android-download");
+      var hint = document.getElementById("install-hint");
+      if (apk) {
+        apk.textContent = "Android version (APK)";
+        apk.className = "btn btn-ghost btn-sm";
+      }
+      if (hint) hint.textContent = "iPhone: install the app from Safari in two taps";
+    }
   }
 
   /* ---------- service worker ---------- */
@@ -192,16 +204,30 @@
     document.body.appendChild(bar);
   }
 
+  function syncDownloadLink() {
+    var link = document.getElementById("android-download");
+    if (!link) return;
+    // always resolve to the newest build, whatever the page was cached with
+    var base = location.pathname.replace(/[^/]*$/, "");
+    var prefix = /\/UkAaB\//.test(location.pathname) ? "/UkAaB/" : base;
+    link.href = location.origin + prefix + "downloads/ukaab-latest.apk";
+  }
+
   function start() {
     wireInstall();
+    syncDownloadLink();
     register();
     // Android/desktop Chrome and Edge: the row shows on its own once the
     // install prompt arrives. iOS never sends one, so show it after a moment
     // so people know they can add it to the home screen.
     if (isIOS && !isStandalone) {
       setTimeout(function () {
-        var row = document.getElementById("install-row");
-        if (row) row.hidden = false;
+        var btn = document.getElementById("install-app");
+        if (btn) {
+          btn.hidden = false;
+          btn.textContent = "📲 Add to Home Screen";
+          btn.className = "btn btn-primary btn-sm";
+        }
       }, 900);
     }
   }

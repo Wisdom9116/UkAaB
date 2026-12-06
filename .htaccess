@@ -7,6 +7,8 @@ ErrorDocument 404 /404.html
 AddType application/javascript .js
 AddType application/json .json
 AddType application/manifest+json .webmanifest
+AddType application/vnd.android.package-archive .apk
+AddType application/octet-stream .aab
 AddType application/javascript .mjs
 
 # Let content.json always be re-fetched fresh (the admin panel updates it)
