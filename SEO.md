@@ -20,8 +20,25 @@ happens and what is already wired up.
 | `404.html` set to `noindex` | Stops junk URLs diluting the domain |
 | Home page “What is UkAaB?” block linking the brand page | Internal links pass authority to the page that must rank |
 | Footer link “UkAaB tips” on every page | Every page strengthens the brand page |
+| **31 per-fixture pages** — `tips/arsenal-v-inter/` etc. | The real traffic play: people search “Arsenal v Inter prediction”, not “football tips”. Each page has the pick, the reasoning, the odds and the result |
+| `SportsEvent` + `Article` + `BreadcrumbList` + `FAQPage` per fixture | Puts each prediction in the running for rich results |
+| `scripts/build-site.py` | Regenerates fixture pages + sitemap from `data/content.json` on every deploy — pages can never go stale |
+| **IndexNow ping after every deploy** | One call notifies Bing, DuckDuckGo, Yandex, Naver of changed URLs. Verified running in CI |
 
 ---
+
+## What is automated now
+
+`.github/workflows/pages.yml` runs `scripts/build-site.py` before every deploy,
+so publishing a tip through `/admin/` automatically:
+
+1. rebuilds the per-fixture page for that match,
+2. rewrites `sitemap.xml` with every fixture URL,
+3. rebuilds `ukaab-sit‌e.zip` for shared hosting,
+4. then pings IndexNow so Bing/DuckDuckGo recrawl.
+
+You do not need to run anything by hand. To do it locally:
+`python3 scripts/build-site.py` then `python3 scripts/ping-search.py`.
 
 ## The part only you can do (10 minutes, free)
 
@@ -59,6 +76,8 @@ Without it, discovery can take weeks.
 
 ## What actually moves the needle from here
 
+0. **Verify the site in Google Search Console** — the one step I cannot do for
+   you (it needs your Google account). Everything else is ready and waiting.
 1. **Post tips consistently.** Fresh, dated content on the same URL every day is
    the strongest signal you control. A site with 33 tips and no activity will
    sink; one with a new tip daily will climb.
@@ -66,10 +85,8 @@ Without it, discovery can take weeks.
    football forums, Reddit threads (`r/SoccerBetting` rules permitting), tipster
    directories (e.g. betting-tips listings), and any site that will mention
    “UkAaB”. Ten real links from football pages beat a thousand spam links.
-3. **Make each big match its own URL.** Right now all tips live on one page. If
-   you want, I can generate `/tips/arsenal-v-inter/`-style pages per fixture —
-   each one can rank for “Arsenal v Inter prediction”, which is where real
-   search traffic for tipping sites comes from.
+3. ~~Make each big match its own URL~~ — **done**: 31 fixture pages exist now,
+   and new ones appear automatically whenever you publish a tip.
 4. **Keep the record visible.** Searchers and Google both reward the
    transparency you already have; it is your differentiator against tipster
    spam.
