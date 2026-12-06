@@ -1,37 +1,30 @@
 /* =========================================================
    UkAaB — content loader
-   Loads data/content.json (the file the admin panel writes)
-   before app.js runs. If the fetch fails — for example when
-   the page is opened straight from disk with file:// — it
-   falls back to data/tips.js so the site never breaks.
+   data/tips.js is loaded first as a safety net (it also makes
+   the site work when opened straight from disk). This script
+   then pulls data/content.json — the file the admin panel
+   writes — and replaces those globals. app.js only renders
+   after this finishes, so visitors always see the published
+   version, never the fallback.
    ========================================================= */
 (function () {
   "use strict";
 
-  function applyContent(content) {
-    window.SITE = content.site || {};
-    window.MARKETS = content.markets || [];
-    window.TIPSTERS = content.tipsters || [];
-    window.TIPS = content.tips || [];
-  }
+  var finished = false;
 
-  function loadFallback() {
-    return new Promise(function (resolve) {
-      if (window.TIPS && window.TIPS.length) return resolve();
-      var s = document.createElement("script");
-      s.src = "data/tips.js";
-      s.onload = resolve;
-      s.onerror = resolve;
-      document.head.appendChild(s);
-    });
+  function applyContent(content) {
+    if (!content || typeof content !== "object") return;
+    window.SITE = content.site || window.SITE || {};
+    window.MARKETS = content.markets || window.MARKETS || [];
+    window.TIPSTERS = content.tipsters || window.TIPSTERS || [];
+    window.TIPS = content.tips || window.TIPS || [];
   }
 
   function boot() {
-    if (typeof window.DEMO_CONTENT !== "undefined") {
-      applyContent(window.DEMO_CONTENT);
+    if (typeof fetch !== "function" || location.protocol === "file:") {
+      finished = true;
       return Promise.resolve();
     }
-    if (typeof fetch !== "function") return loadFallback();
     try {
       return fetch("data/content.json", { cache: "no-store" })
         .then(function (r) {
@@ -39,12 +32,20 @@
           return r.json();
         })
         .then(applyContent)
-        .catch(loadFallback);
+        .catch(function () {
+          /* keep the data/tips.js fallback */
+        })
+        .then(function () {
+          finished = true;
+        });
     } catch (err) {
-      return loadFallback();
+      finished = true;
+      return Promise.resolve();
     }
   }
 
-  // exposed so pages that need to react can await it
   window.__contentReady = boot();
+  window.__contentFinished = function () {
+    return finished;
+  };
 })();

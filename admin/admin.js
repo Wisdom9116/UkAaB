@@ -91,10 +91,11 @@
     return json;
   }
 
-  async function commitContent(content) {
+  async function commitContent(content, message) {
     if (!gh.sha) await pullContent();
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
     const body = {
-      message: `content: update from admin panel (${new Date().toISOString().slice(0, 16).replace("T", " ")})`,
+      message: message || `content: update from admin panel (${stamp})`,
       content: btoa(unescape(encodeURIComponent(JSON.stringify(content, null, 2) + "\n"))),
       sha: gh.sha,
       branch: BRANCH,
@@ -471,15 +472,21 @@
 
   /* ---------------- publish ---------------- */
 
-  async function publish() {
+  async function publish(force) {
     if (!content) return;
     const btn = $("#publish-btn");
     btn.disabled = true;
     btn.textContent = "Publishing…";
+    if (force) btn.textContent = "Redeploying…";
     try {
-      await commitContent(content);
+      await commitContent(
+        content,
+        force
+          ? `site: redeploy (${new Date().toISOString().slice(0, 16).replace("T", " ")})`
+          : undefined
+      );
       markClean("Published — live in ~1 min");
-      toast("Published. GitHub Pages is deploying now.");
+      toast(force ? "Redeploy pushed. Pages will rebuild shortly." : "Published. GitHub Pages is deploying now.");
       $("#save-state").textContent = "Published · deploying";
     } catch (err) {
       console.error(err);
@@ -546,27 +553,10 @@
     }
   }
 
-  async function detectConnector() {
-    const status = $("#gh-status");
-    try {
-      if (!window.arena || !window.arena.tools || !window.arena.tools.call) {
-        status.textContent =
-          "Open this panel inside the Arena chat to use the one-click connector. A GitHub token works anywhere.";
-        return;
-      }
-      // Ask the Arena host which connector tools are available.
-      const listed = await window.arena.tools.call("list_connector_tools", { service: "github" });
-      status.textContent = listed ? "GitHub connector detected." : "No response from the connector.";
-    } catch (e) {
-      status.textContent = "Connector not available in this browser — use a token below.";
-    }
-  }
-
   /* ---------------- wiring ---------------- */
 
   function wire() {
     $("#login-view").addEventListener("click", (e) => {
-      if (e.target.id === "check-gh") detectConnector();
       if (e.target.id === "token-btn") {
         const v = $("#token-input").value.trim();
         if (!v) {
@@ -598,8 +588,8 @@
       toast("Signed out.");
     });
 
-    $("#publish-btn").addEventListener("click", publish);
-    $("#force-publish").addEventListener("click", publish);
+    $("#publish-btn").addEventListener("click", () => publish(false));
+    $("#force-publish").addEventListener("click", () => publish(true));
 
     $$(".admin-tab").forEach((b) =>
       b.addEventListener("click", () => {
@@ -700,7 +690,6 @@
       if (ok) return;
     }
     showLogin();
-    detectConnector();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

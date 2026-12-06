@@ -48,9 +48,10 @@ about a minute. The header shows *Unsaved changes* until you publish.
 
 `data/content.json` is plain JSON — edit it on GitHub
 (`data/content.json` → pencil icon → *Commit changes*) if you prefer.
-`data/tips.js` is only a fallback for opening the site from disk; ignore it.
+`data/tips.js` is only an offline fallback (e.g. double-clicking `index.html`);
+the live site always reads `content.json`.
 
-## Tips by hand (if you ever need it)
+## Tips by hand (optional)
 
 The admin panel is the normal way. If you prefer text, `data/content.json` holds
 the same data in JSON:

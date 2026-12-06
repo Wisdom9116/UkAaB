@@ -41,22 +41,19 @@
         Everything you publish is committed to the repository and goes live in about a minute.
       </p>
 
-      <div class="connector-box" id="github-box">
-        <strong>Step 1 · Connect GitHub</strong>
-        <p class="small muted">Arena needs access to your repo to save changes from this panel.</p>
-        <button class="btn btn-ghost btn-sm" id="check-gh">Check GitHub connection</button>
-        <p class="small" id="gh-status" style="margin-top:10px"></p>
-      </div>
-
-      <p class="orch">or</p>
-
       <div class="connector-box">
         <strong>Sign in with a GitHub token</strong>
         <p class="small muted">
           Create a fine-grained personal access token with <em>Contents: Read and write</em>
-          on <code>Wisdom9116/UkAaB</code> and paste it below. It is stored only in this
-          browser and never sent anywhere except api.github.com.
+          on <code>Wisdom9116/UkAaB</code>, then paste it below. It is kept only in this
+          browser and sent to nothing but api.github.com.
         </p>
+        <ol class="small muted" style="padding-left:18px;line-height:1.7;margin:0 0 12px">
+          <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:#8ef5bd;font-weight:600">Open the token page</a> (sign in if asked)</li>
+          <li>Repository access → <em>Only select repositories</em> → <code>Wisdom9116/UkAaB</code></li>
+          <li>Permissions → Repository permissions → <strong>Contents: Read and write</strong></li>
+          <li>Generate, copy the token and paste it here</li>
+        </ol>
         <input class="field" id="token-input" type="password" placeholder="github_pat_…" autocomplete="off" />
         <button class="btn btn-primary btn-sm" id="token-btn" style="margin-top:10px;width:100%">
           Save token &amp; sign in
@@ -65,9 +62,7 @@
       </div>
 
       <p class="small muted" style="margin-top:18px">
-        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:#8ef5bd;font-weight:600">
-          Create a token on GitHub →
-        </a>
+        Trouble signing in? Send a message in the Arena chat and the site can be updated for you.
       </p>
     </section>
   </main>
@@ -127,7 +122,7 @@
               <option value="void">Void</option>
             </select>
           </label>
-          <label class="settle-only"><span>Final score</span><input class="field" name="resultScore" placeholder="2-1" /></label>
+          <label class="settle-only" hidden><span>Final score</span><input class="field" name="resultScore" placeholder="2-1" /></label>
         </div>
         <label class="full"><span>Analysis / reasoning</span>
           <textarea class="field" name="analysis" rows="4" placeholder="Short case for the bet — form, xG, team news, price."></textarea>
