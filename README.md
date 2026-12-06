@@ -8,57 +8,81 @@ from the full tip history.
 
 ---
 
-## Publishing a new tip (the only thing you need to do)
+## ✍️ Editing the site (admin panel — no code)
 
-All content lives in one file: **`data/tips.js`**.
+Everything you publish lives in **`data/content.json`**. You never have to touch it
+by hand: open the admin panel and use the forms.
 
-1. Open `data/tips.js`.
-2. Copy an existing block inside `window.TIPS = [ ... ]`.
-3. Edit it:
+**Panel URL:** https://wisdom9116.github.io/UkAaB/admin/
 
-```js
+### One-time sign-in
+
+The panel publishes by committing to GitHub, so it needs permission once:
+
+1. Open <https://github.com/settings/personal-access-tokens/new>
+2. **Repository access** → *Only select repositories* → `Wisdom9116/UkAaB`
+3. **Permissions → Repository permissions → Contents → Read and write**
+4. Generate the token, copy it, paste it into the panel and press **Save token & sign in**
+
+The token is stored only in that browser (`localStorage`). Press **Sign out** on a
+shared device to remove it.
+
+### Daily use
+
+| What you want to do | Where |
+| --- | --- |
+| Add a tip | **New tip** tab → fill the form → *Save tip* → **Publish changes** |
+| Settle a tip | **Tips** tab → *Edit* → set status **won/lost/void** + final score → *Save* → **Publish** |
+| Fix odds or analysis | **Tips** tab → *Edit* → change → **Publish** |
+| Change your bio / Telegram / Instagram | **Site & profile** tab → **Publish** |
+| Add a guest tipster | **Tipsters** tab |
+| Backup | **Backup** tab → *Download content.json* |
+
+**Publish changes** commits `data/content.json`; GitHub Pages then redeploys in
+about a minute. The header shows *Unsaved changes* until you publish.
+
+> Anything with status **won / lost / void** counts as settled and feeds ROI,
+> hit-rate and the leaderboard. **Upcoming** tips never affect the numbers.
+
+### Manual editing (optional)
+
+`data/content.json` is plain JSON — edit it on GitHub
+(`data/content.json` → pencil icon → *Commit changes*) if you prefer.
+`data/tips.js` is only a fallback for opening the site from disk; ignore it.
+
+## Tips by hand (if you ever need it)
+
+The admin panel is the normal way. If you prefer text, `data/content.json` holds
+the same data in JSON:
+
+```json
 {
-  tipster: "ukaab",                          // a handle from window.TIPSTERS
-  league: "Premier League",
-  homeTeam: "Arsenal",
-  awayTeam: "Chelsea",
-  kickoff: "2026-12-19T17:30:00",            // shown exactly as written
-  market: "Over / Under 2.5 Goals",          // pick from window.MARKETS
-  selection: "Over 2.5 goals",
-  odds: 1.90,                                // decimal odds
-  stake: 2,                                  // units (1u = 1% bankroll)
-  confidence: 4,                             // 1–5
-  bookmaker: "Bet365",
-  analysis: "One or two sentences explaining the angle.",
-  status: "pending",                         // pending | won | lost | void
-  resultScore: null,                         // e.g. "2-1" once settled
-},
+  "tipster": "ukaab",
+  "league": "Premier League",
+  "homeTeam": "Arsenal",
+  "awayTeam": "Chelsea",
+  "kickoff": "2026-12-19T17:30:00",
+  "market": "Over / Under 2.5 Goals",
+  "selection": "Over 2.5 goals",
+  "odds": 1.9,
+  "stake": 2,
+  "confidence": 4,
+  "bookmaker": "Bet365",
+  "analysis": "Short case for the bet.",
+  "status": "pending",
+  "resultScore": null
+}
 ```
 
-4. Commit and push (or edit straight on GitHub):
-
-```bash
-git add data/tips.js
-git commit -m "tips: Arsenal v Chelsea over 2.5"
-git push origin main
-```
-
-GitHub Pages rebuilds automatically — the site is live again in about a minute.
-
-### Settling a tip
-
-Change `status` to `"won"`, `"lost"` or `"void"` and add the final score to
-`resultScore`. Profit, ROI, the leaderboard and the profit curve all recalculate
-themselves on the next page load.
+Commit that change and GitHub Pages redeploys in ~1 minute.
 
 ### Site settings
 
-Top of `data/tips.js`:
+All of it is editable from the **Site & profile** tab in the admin panel:
 
-- `window.SITE.brand` / `tagline` / `heroNote` — your name and strapline
-- `window.SITE.email`, `.telegram`, `.instagram`, `.x` — contact links (blank = hidden)
-- `window.TIPSTERS` — add a guest tipster profile
-- `window.MARKETS` — the market list used in the tips
+- `brand` / `tagline` / `heroNote` — your name and strapline
+- `telegram`, `instagram`, `x`, `email` — contact links (blank = hidden)
+- `heroBio` — the bio shown on the About page
 
 ---
 

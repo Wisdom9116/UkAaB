@@ -6,10 +6,44 @@
 (function () {
   "use strict";
 
-  const SITE = window.SITE || { brand: "UkAaB" };
-  const TIPS = (window.TIPS || []).slice();
-  const TIPSTERS = window.TIPSTERS || [];
-  const MARKETS = window.MARKETS || [];
+  let SITE = {};
+  let TIPS = [];
+  let TIPSTERS = [];
+  let MARKETS = [];
+  let tips = [];
+  let settledTips = [];
+  let pendingTips = [];
+  let globalStats = null;
+
+  function loadContent() {
+    SITE = window.SITE || { brand: "UkAaB" };
+    TIPS = (window.TIPS || []).slice();
+    TIPSTERS = window.TIPSTERS || [];
+    MARKETS = window.MARKETS || [];
+    tips = TIPS.map(function (tip, i) {
+      const author = tipsterByHandle(tip.tipster);
+      const stake = num(tip.stake);
+      const odds = num(tip.odds);
+      const status = tip.status || "pending";
+      let profit = 0;
+      if (status === "won") profit = stake * (odds - 1);
+      else if (status === "lost") profit = -stake;
+      return Object.assign({}, tip, {
+        _id: i,
+        author: author,
+        stake: stake,
+        odds: odds,
+        status: status,
+        profit: profit,
+        kickoffDate: kickoffDate(tip.kickoff),
+      });
+    });
+    settledTips = tips.filter(
+      (t) => t.status === "won" || t.status === "lost"
+    );
+    pendingTips = tips.filter((t) => t.status === "pending");
+    globalStats = statsFor(settledTips);
+  }
 
   /* ---------------- helpers ---------------- */
 
@@ -85,6 +119,11 @@
     return `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(d)}`;
   };
 
+  const telegramHandle = (url) => {
+    const m = /t\.me\/(?:joinchat\/)?([A-Za-z0-9_+\-]+)/.exec(String(url || ""));
+    return m ? "@" + m[1] : "";
+  };
+
   const tipsterByHandle = (handle) =>
     TIPSTERS.find((t) => t.handle === handle) || {
       handle: handle || "unknown",
@@ -94,31 +133,10 @@
       role: "",
     };
 
-  /* attach author + computed profit to every tip */
-  const tips = TIPS.map((tip, i) => {
-    const author = tipsterByHandle(tip.tipster);
-    const stake = num(tip.stake);
-    const odds = num(tip.odds);
-    const status = tip.status || "pending";
-    let profit = 0;
-    if (status === "won") profit = stake * (odds - 1);
-    else if (status === "lost") profit = -stake;
-    return Object.assign({}, tip, {
-      _id: i,
-      author,
-      stake,
-      odds,
-      status,
-      profit,
-      kickoffDate: kickoffDate(tip.kickoff),
-    });
-  });
-
+  /* ordering helpers */
   const byKickoffAsc = (a, b) => a.kickoffDate - b.kickoffDate;
   const byKickoffDesc = (a, b) => b.kickoffDate - a.kickoffDate;
 
-  const settledTips = tips.filter((t) => t.status === "won" || t.status === "lost");
-  const pendingTips = tips.filter((t) => t.status === "pending");
 
   function statsFor(list) {
     let staked = 0;
@@ -160,7 +178,6 @@
     };
   }
 
-  const globalStats = statsFor(settledTips);
 
   /* ---------------- shared partials ---------------- */
 
@@ -198,7 +215,11 @@
             <span></span>
           </button>
           <nav class="site-nav" id="siteNav" aria-label="Main">${navLinks}</nav>
-          <a class="btn btn-primary btn-sm header-cta" href="tips.html">Today's tips</a>
+          <a class="btn btn-primary btn-sm header-cta" href="${
+            SITE.telegram ? esc(SITE.telegram) : "tips.html"
+          }"${SITE.telegram ? ' target="_blank" rel="noopener"' : ""}>${
+            SITE.telegram ? "Join Telegram" : "Today's tips"
+          }</a>
         </div>
       </header>`;
 
@@ -273,7 +294,15 @@
           <div class="footer-bottom">
             <span>© ${year} ${esc(
         SITE.brand
-      )}. Football tips are opinions, not financial advice.</span>
+      )}. Football tips are opinions, not financial advice.${
+        SITE.telegram
+          ? ` · <a href="${esc(
+              SITE.telegram
+            )}" target="_blank" rel="noopener" style="color:#8ef5bd;font-weight:600">Telegram ${esc(
+              telegramHandle(SITE.telegram)
+            )}</a>`
+          : ""
+      }</span>
             <span class="responsible">🔞 18+ · Bet responsibly</span>
           </div>
         </footer>`;
@@ -948,9 +977,52 @@
     }
   }
 
+  /* ---------------- about page ---------------- */
+
+  function renderAbout() {
+    const host = $("#bio-card");
+    if (!host) return;
+
+    const lead =
+      TIPSTERS.find((t) => t.role && /lead/i.test(t.role)) ||
+      TIPSTERS[0] ||
+      { name: SITE.brand, avatar: "⚽", handle: "" };
+
+    const bio =
+      SITE.heroBio ||
+      lead.bio ||
+      "Independent football tipping, published before kick-off and settled honestly.";
+
+    host.innerHTML = `
+      <div class="bio-head">
+        <span class="bio-avatar" aria-hidden="true">${esc(lead.avatar || "⚽")}</span>
+        <div>
+          <p class="bio-name">${esc(lead.name || SITE.brand)}</p>
+          <p class="bio-role">${esc(lead.role || "Tipster")}${lead.handle ? " · @" + esc(lead.handle) : ""}</p>
+        </div>
+      </div>
+      <p class="bio-text">${esc(bio)}</p>`;
+
+    const behind = $("#behind-bio");
+    if (behind && bio) behind.textContent = bio;
+
+    const tg = $("#telegram-block");
+    const link = $("#telegram-link");
+    if (tg && link && SITE.telegram) {
+      link.href = SITE.telegram;
+      link.textContent = `Join the Telegram channel ${telegramHandle(SITE.telegram)} →`;
+      tg.hidden = false;
+    }
+
+    const heroTg = $("#hero-telegram");
+    if (heroTg && SITE.telegram) heroTg.href = SITE.telegram;
+    else if (heroTg) heroTg.hidden = true;
+  }
+
   /* ---------------- init ---------------- */
 
   function init() {
+    loadContent();
     mountShell();
     wireCopy();
     const page = document.body.getAttribute("data-page") || "home";
@@ -958,13 +1030,22 @@
     if (page === "tips") renderTipsPage();
     if (page === "results") renderResultsPage();
     if (page === "leaderboard") renderLeaderboardPage();
+    if (page === "about") renderAbout();
     const yearEls = $$("[data-year]");
     yearEls.forEach((el) => (el.textContent = new Date().getFullYear()));
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+  function start() {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", init);
+    } else {
+      init();
+    }
+  }
+
+  if (window.__contentReady && window.__contentReady.then) {
+    window.__contentReady.then(start);
   } else {
-    init();
+    start();
   }
 })();

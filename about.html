@@ -28,6 +28,8 @@
         <p>UkAaB is a public football tipping record. The point isn't to look clever on a good weekend — it's to publish prices before kick-off and let the results speak.</p>
       </div>
 
+      <div class="bio-card" id="bio-card"></div>
+
       <div class="prose">
         <h2>The method</h2>
         <p>Each pick starts from data, not from a hunch. I look at expected goals for and against, shot and shot-on-target volumes, set-piece and corner frequency, squad availability and rotation risk, then compare my own price with the best available bookmaker price.</p>
@@ -43,7 +45,10 @@
         <p>Results are scored with a simple formula: a winner returns stake × (odds − 1), a loser costs the stake, a void returns it. ROI is total profit divided by total staked on settled bets. No compounding, no cherry picking, no deleted losers.</p>
 
         <h2>Who is behind it</h2>
-        <p>UkAaB is run by Wisdom, a football punter who has tracked bets in a spreadsheet for years and got tired of tipsters who only post screenshots of the wins. Guest tipsters occasionally contribute picks and are held to the same settlement rules — their records appear separately on the leaderboard.</p>
+        <p id="behind-bio">UkAaB is run by Wisdom, a football punter who has tracked bets in a spreadsheet for years and got tired of tipsters who only post screenshots of the wins. Guest tipsters occasionally contribute picks and are held to the same settlement rules — their records appear separately on the leaderboard.</p>
+        <p id="telegram-block" hidden>
+          <a class="btn btn-primary" id="telegram-link" href="#" target="_blank" rel="noopener">Join the Telegram channel →</a>
+        </p>
 
         <h2>Honest expectations</h2>
         <p>Most tipsters lose money over time. A realistic long-term target for a good football tipster is a few percent ROI over hundreds of bets, with long losing runs along the way. Anyone promising guaranteed daily wins is selling something. Treat every tip here as a starting point for your own research.</p>
@@ -72,7 +77,7 @@
 
   <div id="site-footer"></div>
 
-  <script src="data/tips.js"></script>
+  <script src="assets/js/content.js"></script>
   <script src="assets/js/app.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {

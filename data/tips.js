@@ -1,43 +1,25 @@
 /* =========================================================
-   UkAaB — site content
+   UkAaB — offline fallback content
    ---------------------------------------------------------
-   THIS IS THE ONLY FILE YOU NEED TO EDIT TO PUBLISH TIPS.
-   Everything else (feed, leaderboard, results, study) is
-   calculated from the data below.
+   The live site reads data/content.json (managed by the
+   admin panel at /admin/). This file is only used when the
+   page is opened straight from disk, without a web server.
 
-   HOW TO ADD A TIP
-   ----------------
-   1. Copy one { ... } block inside the `tips` array.
-   2. Change the values. Notes:
-      • league      -> competition name, e.g. "Premier League"
-      • kickoff     -> ISO date/time, e.g. "2026-12-08T20:00:00"
-                       (write the time exactly as it should read on
-                        the site; no timezone suffix)
-      • market      -> see MARKETS below
-      • odds        -> decimal odds (1.85, 2.40 ...)
-      • stake       -> units staked (1 = 1% of bankroll is common)
-      • confidence  -> 1 to 5
-      • status      -> "pending" | "won" | "lost" | "void"
-      • resultScore -> final score, e.g. "2-1" (or null)
-   3. Save the file, then commit & push — the site updates in ~1 min.
-
-   HOW RESULTS / ROI WORK
-   ----------------------
-   Every settled tip is scored automatically:
-     won  -> profit = stake × (odds − 1)
-     lost -> profit = −stake
-     void -> profit = 0
-   ROI = profit ÷ total staked on settled bets.
+   To publish tips the easy way: open  admin/  and use the
+   panel. To edit by hand, change data/content.json instead —
+   it is the single source of truth.
    ========================================================= */
 
 window.SITE = {
   brand: "UkAaB",
   tagline: "Football tips · worldwide",
   // Optional — leave as "" to hide the contact block.
-  telegram: "",
+  telegram: "https://t.me/ukaabtips",
   instagram: "",
   x: "",
   email: "",
+  heroBio:
+    "Twenty years watching football, ten years betting it properly. I price matches with expected goals, shot volume and squad news, then compare my number to the market — no edge, no tip.",
   // Shown under the hero. Change to your own line.
   heroNote:
     "Independent football predictions, published before kick-off and settled against the final score. No screenshots, no deleted losers.",

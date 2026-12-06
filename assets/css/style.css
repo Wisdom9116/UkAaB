@@ -1550,3 +1550,58 @@ select.field option {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------------- Bio card (About) ---------------- */
+
+.bio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid rgba(61, 220, 132, 0.28);
+  border-radius: 20px;
+  background: radial-gradient(40rem 16rem at 0% 0%, rgba(61, 220, 132, 0.14), transparent 60%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  padding: 24px;
+  margin-bottom: 34px;
+}
+
+.bio-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.bio-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  background: linear-gradient(145deg, rgba(61, 220, 132, 0.35), rgba(18, 138, 69, 0.3));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+
+.bio-name {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.bio-role {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.bio-text {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #c9d4e2;
+  max-width: 46rem;
+}

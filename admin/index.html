@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UkAaB — Admin</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#04070c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23041008'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body data-page="admin">
+  <header class="admin-header">
+    <div class="admin-header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">⚽</span>
+        <span>
+          <span class="brand-name">UkAaB</span>
+          <span class="brand-tag">Admin panel</span>
+        </span>
+      </a>
+      <div class="admin-head-actions">
+        <a href="../index.html" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">View site ↗</a>
+        <span id="save-state" class="save-state" aria-live="polite"></span>
+        <button class="btn btn-ghost btn-sm" id="signout-btn" hidden>Sign out</button>
+        <button class="btn btn-primary btn-sm" id="publish-btn" hidden>Publish changes</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= LOGIN ================= -->
+  <main class="admin-main" id="login-view">
+    <section class="login-card">
+      <h1>Admin login</h1>
+      <p class="muted small" id="login-intro">
+        Sign in with your GitHub account to edit tips, results and site settings.
+        Everything you publish is committed to the repository and goes live in about a minute.
+      </p>
+
+      <div class="connector-box" id="github-box">
+        <strong>Step 1 · Connect GitHub</strong>
+        <p class="small muted">Arena needs access to your repo to save changes from this panel.</p>
+        <button class="btn btn-ghost btn-sm" id="check-gh">Check GitHub connection</button>
+        <p class="small" id="gh-status" style="margin-top:10px"></p>
+      </div>
+
+      <p class="orch">or</p>
+
+      <div class="connector-box">
+        <strong>Sign in with a GitHub token</strong>
+        <p class="small muted">
+          Create a fine-grained personal access token with <em>Contents: Read and write</em>
+          on <code>Wisdom9116/UkAaB</code> and paste it below. It is stored only in this
+          browser and never sent anywhere except api.github.com.
+        </p>
+        <input class="field" id="token-input" type="password" placeholder="github_pat_…" autocomplete="off" />
+        <button class="btn btn-primary btn-sm" id="token-btn" style="margin-top:10px;width:100%">
+          Save token &amp; sign in
+        </button>
+        <p class="small" id="token-status" style="margin:10px 0 0"></p>
+      </div>
+
+      <p class="small muted" style="margin-top:18px">
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:#8ef5bd;font-weight:600">
+          Create a token on GitHub →
+        </a>
+      </p>
+    </section>
+  </main>
+
+  <!-- ================= APP ================= -->
+  <main class="admin-main" id="app-view" hidden>
+    <nav class="admin-tabs" role="tablist">
+      <button class="admin-tab is-active" data-tab="tips" role="tab">Tips <span class="count" id="count-tips"></span></button>
+      <button class="admin-tab" data-tab="new" role="tab">＋ New tip</button>
+      <button class="admin-tab" data-tab="settings" role="tab">Site &amp; profile</button>
+      <button class="admin-tab" data-tab="tipsters" role="tab">Tipsters</button>
+      <button class="admin-tab" data-tab="data" role="tab">Backup</button>
+    </nav>
+
+    <!-- TIPS LIST -->
+    <section class="tab-panel is-active" data-panel="tips">
+      <div class="panel-tools">
+        <input class="field" id="tip-search" type="search" placeholder="Search fixture, league, tipster…" />
+        <select class="field" id="tip-filter">
+          <option value="all">All statuses</option>
+          <option value="pending">Upcoming only</option>
+          <option value="settled">Settled only</option>
+          <option value="won">Won</option>
+          <option value="lost">Lost</option>
+          <option value="void">Void</option>
+        </select>
+        <button class="btn btn-primary btn-sm" data-goto="new">＋ New tip</button>
+      </div>
+      <div id="tip-rows" class="admin-list"></div>
+    </section>
+
+    <!-- NEW / EDIT TIP -->
+    <section class="tab-panel" data-panel="new">
+      <form id="tip-form" class="admin-form">
+        <h2 id="form-title">New tip</h2>
+        <div class="form-grid">
+          <label><span>Home team</span><input class="field" name="homeTeam" required placeholder="Arsenal" /></label>
+          <label><span>Away team</span><input class="field" name="awayTeam" required placeholder="Chelsea" /></label>
+          <label><span>Competition</span><input class="field" name="league" list="league-list" required placeholder="Premier League" /></label>
+          <label><span>Kick-off (date &amp; time)</span><input class="field" name="kickoff" type="datetime-local" required /></label>
+          <label><span>Market</span>
+            <input class="field" name="market" list="market-list" required placeholder="Over / Under 2.5 Goals" />
+          </label>
+          <label><span>Your pick / selection</span><input class="field" name="selection" required placeholder="Over 2.5 goals" /></label>
+          <label><span>Odds (decimal)</span><input class="field" name="odds" type="number" step="0.01" min="1.01" required placeholder="1.90" /></label>
+          <label><span>Stake (units)</span><input class="field" name="stake" type="number" step="0.05" min="0.05" required placeholder="1" /></label>
+          <label><span>Confidence (1–5)</span>
+            <input class="field" name="confidence" type="number" min="1" max="5" step="1" value="3" />
+          </label>
+          <label><span>Tipster</span><select class="field" name="tipster" id="tipster-select"></select></label>
+          <label><span>Bookmaker (optional)</span><input class="field" name="bookmaker" placeholder="Bet365" /></label>
+          <label><span>Status</span>
+            <select class="field" name="status" id="status-select">
+              <option value="pending">Upcoming (pending)</option>
+              <option value="won">Won</option>
+              <option value="lost">Lost</option>
+              <option value="void">Void</option>
+            </select>
+          </label>
+          <label class="settle-only"><span>Final score</span><input class="field" name="resultScore" placeholder="2-1" /></label>
+        </div>
+        <label class="full"><span>Analysis / reasoning</span>
+          <textarea class="field" name="analysis" rows="4" placeholder="Short case for the bet — form, xG, team news, price."></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save tip</button>
+          <button type="button" class="btn btn-ghost" id="cancel-edit">Cancel</button>
+          <button type="button" class="btn btn-danger" id="delete-tip" hidden>Delete tip</button>
+          <span class="small" id="form-msg"></span>
+        </div>
+      </form>
+      <p class="small muted">
+        Tips with status <strong>won</strong>, <strong>lost</strong> or <strong>void</strong> are treated as settled and
+        feed the ROI, hit-rate and leaderboard. Upcoming tips never affect the numbers.
+      </p>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="tab-panel" data-panel="settings">
+      <form id="site-form" class="admin-form">
+        <h2>Site</h2>
+        <div class="form-grid">
+          <label><span>Brand name</span><input class="field" name="brand" required /></label>
+          <label><span>Tagline</span><input class="field" name="tagline" /></label>
+          <label><span>Telegram link</span><input class="field" name="telegram" placeholder="https://t.me/ukaabtips" /></label>
+          <label><span>Instagram link</span><input class="field" name="instagram" placeholder="https://instagram.com/…" /></label>
+          <label><span>X / Twitter link</span><input class="field" name="x" placeholder="https://x.com/…" /></label>
+          <label><span>Email</span><input class="field" name="email" type="email" placeholder="you@example.com" /></label>
+        </div>
+        <label class="full"><span>Footer / hero note</span><textarea class="field" name="heroNote" rows="2"></textarea></label>
+        <label class="full"><span>Your bio (shown in the About page and as your profile)</span>
+          <textarea class="field" name="heroBio" rows="4"></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save settings</button>
+          <span class="small" id="site-msg"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- TIPSTERS -->
+    <section class="tab-panel" data-panel="tipsters">
+      <div id="tipster-rows" class="admin-list"></div>
+      <form id="tipster-form" class="admin-form" style="margin-top:24px">
+        <h2 id="tipster-form-title">Add a tipster</h2>
+        <div class="form-grid">
+          <label><span>Name</span><input class="field" name="name" required /></label>
+          <label><span>Handle (a–z, 0–9, _)</span><input class="field" name="handle" required /></label>
+          <label><span>Avatar emoji</span><input class="field" name="avatar" maxlength="4" placeholder="⚽" /></label>
+          <label><span>Role</span><input class="field" name="role" placeholder="Guest tipster" /></label>
+        </div>
+        <label class="full"><span>Bio</span><textarea class="field" name="bio" rows="3"></textarea></label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save tipster</button>
+          <button type="button" class="btn btn-ghost" id="cancel-tipster-edit">Cancel</button>
+          <span class="small" id="tipster-msg"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- BACKUP -->
+    <section class="tab-panel" data-panel="data">
+      <div class="admin-form">
+        <h2>Backup &amp; restore</h2>
+        <p class="small muted">Every publish is a commit, so GitHub already keeps a full history. You can still download a copy here.</p>
+        <div class="form-actions">
+          <button class="btn btn-ghost" id="download-json">Download content.json</button>
+          <label class="btn btn-ghost" style="cursor:pointer">
+            Import a backup
+            <input type="file" id="import-json" accept="application/json" hidden />
+          </label>
+        </div>
+        <h2 style="margin-top:30px">Quick publish helper</h2>
+        <p class="small muted">
+          If you'd rather publish a change by hand, the whole site is driven by
+          <code>data/content.json</code>. Commit a new version and the site updates on the next deploy.
+        </p>
+        <div class="form-actions">
+          <button class="btn btn-ghost" id="force-publish">Publish now</button>
+          <a class="btn btn-ghost" href="https://github.com/Wisdom9116/UkAaB/actions" target="_blank" rel="noopener">Open deploy runs ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <datalist id="market-list"></datalist>
+    <datalist id="league-list"></datalist>
+  </main>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
