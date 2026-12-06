@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "app": [
+          "com.ukaab.tips"
+        ],
+        "sha256_cert_fingerprints": [
+          "79:9D:4A:69:34:C9:34:2B:01:C3:AA:98:B9:42:1E:B0:F1:50:63:D9:7F:EA:09:59:A2:B3:0E:BB:91:08:83:5E"
+        ]
+      }
+    ]
+  }
+}

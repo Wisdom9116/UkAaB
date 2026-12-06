@@ -1,0 +1,85 @@
+name: Build Android app (AAB)
+
+# Produces a signed Android App Bundle for Google Play from this repo.
+# Run it manually from the Actions tab, or push a tag like android-v1.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version name shown in Play (e.g. 1.0.0)"
+        required: false
+        default: "1.0.0"
+      version_code:
+        description: "Version code (must increase for every Play upload)"
+        required: false
+        default: "1"
+  push:
+    tags:
+      - "android-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Accept Android licences
+        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Materialise signing keys
+        working-directory: android-twa
+        run: |
+          base64 -d keystore.base64.txt > keystore.jks
+          base64 -d signing-key.base64.txt > upload-key.p12
+          echo "keystore bytes: $(stat -c%s keystore.jks)"
+          echo "signing key bytes: $(stat -c%s upload-key.p12)"
+
+      - name: Build signed AAB + APK
+        working-directory: android-twa
+        run: |
+          KEYSTORE_PASSWORD="$(cat keystore.password.txt)"
+          KEY_PASSWORD="$(cat signing-password.txt)"
+          export KEYSTORE_PASSWORD KEY_PASSWORD
+          gradle --no-daemon bundleRelease assembleRelease \
+            -PversionName="${{ github.event.inputs.version_name || '1.0.0' }}" \
+            -PversionCode="${{ github.event.inputs.version_code || '1' }}"
+
+      - name: Show outputs
+        working-directory: android-twa
+        run: |
+          find . -name "*.aab" -o -name "*-release*.apk" | while read -r f; do
+            echo "$f  ($(stat -c%s "$f") bytes)"
+          done
+
+      - name: Upload AAB (Play Console upload)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ukaab-play-aab
+          path: android-twa/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Upload APK (direct install / testing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ukaab-test-apk
+          path: android-twa/app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn

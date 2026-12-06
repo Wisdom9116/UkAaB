@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.UkAaB" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+        <item name="android:windowBackground">@color/night</item>
+        <item name="colorPrimary">@color/pitch</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Shown while the web app loads -->
+    <style name="Theme.UkAaB.Launch" parent="Theme.UkAaB">
+        <item name="android:windowBackground">@drawable/splash</item>
+    </style>
+</resources>

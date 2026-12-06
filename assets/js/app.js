@@ -262,6 +262,7 @@
                 <li><a href="results.html">Results</a></li>
                 <li><a href="leaderboard.html">Leaderboard</a></li>
                 <li><a href="about.html">About</a></li>
+                <li><a href="privacy.html">Privacy</a></li>
               </ul>
             </div>
             <div>
