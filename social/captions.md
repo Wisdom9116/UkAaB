@@ -72,3 +72,12 @@ Every pick posted before kick-off, then settled on the public record — winners
 #footballtips #bettingtips #football #premierleague #brighton #everton
 ```
 
+## `social/weekly-record.mp4`
+
+```
+15W-10L · 60% hit rate · +7.51u · +23.7% ROI
+
+Every pick posted before kick-off, then settled on the public record — winners AND losers. Check it yourself: is.gd/ukaabtips
+#footballtips #bettingtips #football #acca #transparency
+```
+

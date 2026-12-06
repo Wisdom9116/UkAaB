@@ -39,8 +39,30 @@ DARK = (4, 7, 12)
 CARD = (9, 17, 25)
 LINE = (28, 42, 56)
 
-STATS = (("33", "tips"), ("60%", "hit rate"), ("+23.7%", "ROI"))
 HANDLE = "is.gd/ukaabtips"
+STATS = ()  # filled at runtime from data/content.json
+
+
+def compute_stats(tips):
+    """Same maths as the website: profit = stake*(odds-1) / -stake."""
+    settled = [t for t in tips if t.get("status") in ("won", "lost")]
+    staked = sum(float(t.get("stake") or 0) for t in settled)
+    profit = 0.0
+    for t in settled:
+        stake = float(t.get("stake") or 0)
+        odds = float(t.get("odds") or 0)
+        profit += stake * (odds - 1) if t["status"] == "won" else -stake
+    won = sum(1 for t in settled if t["status"] == "won")
+    return {
+        "total": len(tips),
+        "settled": len(settled),
+        "won": won,
+        "lost": len(settled) - won,
+        "staked": staked,
+        "profit": profit,
+        "roi": (profit / staked * 100) if staked else 0.0,
+        "hit": (won / len(settled) * 100) if settled else 0.0,
+    }
 
 
 # ---------------------------------------------------------------- helpers
@@ -203,14 +225,77 @@ def scene_end(logo):
     return img
 
 
-# ---------------------------------------------------------------- render
-def render(tip, logo, out_path, ffmpeg):
-    scenes = [
-        (scene_hook(tip), 2.6),
-        (scene_pick(tip, logo), 4.0),
-        (scene_reason(tip, logo), 4.4),
-        (scene_end(logo), 3.0),
+
+def scene_weekly(stats, recent, logo):
+    """'Sunday record check' — the honest scoreboard, losses shown."""
+    img = base_frame(logo)
+    d = ImageDraw.Draw(img)
+    center(d, 420, "THIS WEEK'S RECORD", font(BOLD, 46), MUTED, 12)
+
+    f1, f2 = font(BOLD, 86), font(REG, 30)
+    cols = [
+        (f'{stats["won"]}W', "won"),
+        (f'{stats["lost"]}L', "lost"),
+        (f'{stats["hit"]:.0f}%', "hit rate"),
     ]
+    for i, (big, small) in enumerate(cols):
+        cx = W / 3 * (i + 0.5)
+        colour = WHITE if i == 1 else GREEN
+        tw = wof(d, big, f1)
+        tracked(d, (cx - tw / 2, 500), big, f1, colour)
+        tw = wof(d, small, f2)
+        tracked(d, (cx - tw / 2, 600), small, f2, MUTED)
+
+    d.line([(W * .16, 680), (W * .84, 680)], fill=LINE, width=2)
+
+    # profit / roi / staked
+    f3, f4 = font(BOLD, 74), font(REG, 28)
+    rows = [
+        (("+" if stats["profit"] >= 0 else "−") + f'{abs(stats["profit"]):.2f}u', "profit", GREEN if stats["profit"] >= 0 else (255, 110, 110)),
+        (("+" if stats["roi"] >= 0 else "−") + f'{abs(stats["roi"]):.1f}%', "ROI", GREEN if stats["roi"] >= 0 else (255, 110, 110)),
+        (f'{stats["staked"]:.1f}u', "staked", WHITE),
+    ]
+    y = 720
+    for big, small, colour in rows:
+        center(d, y, big, f3, colour)
+        center(d, y + 92, small, f4, MUTED)
+        y += 200
+
+    # last few settled tips, losers included
+    if recent:
+        center(d, 1330, "LAST SETTLED", font(BOLD, 30), MUTED, 8)
+        fe = font(BOLD, 30)
+        yy = 1390
+        for t in recent[-3:]:
+            mark = "WON " if t["status"] == "won" else "LOST"
+            colour = GREEN if t["status"] == "won" else (255, 110, 110)
+            line = f'{mark}  {t["homeTeam"]} v {t["awayTeam"]}'
+            if len(line) > 34:
+                line = line[:33] + "…"
+            d.text((85, yy), line, font=fe, fill=colour)
+            yy += 46
+
+    center(d, 1620, HANDLE, font(BOLD, 46), GREEN, 2)
+    center(d, 1700, "18+ · predictions only · not a bookmaker", font(REG, 25), (110, 128, 145))
+    return img
+
+
+# ---------------------------------------------------------------- render
+def render(tip, logo, out_path, ffmpeg, weekly=None):
+    if weekly is not None:
+        stats, recent = weekly
+        scenes = [
+            (scene_hook(tip), 2.4),
+            (scene_weekly(stats, recent, logo), 7.0),
+            (scene_end(logo), 3.0),
+        ]
+    else:
+        scenes = [
+            (scene_hook(tip), 2.6),
+            (scene_pick(tip, logo), 4.0),
+            (scene_reason(tip, logo), 4.4),
+            (scene_end(logo), 3.0),
+        ]
     frames = []
     for img, secs in scenes:
         frames.append((img, secs))
@@ -261,6 +346,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--slug", default="")
+    ap.add_argument("--weekly", action="store_true", help="render the weekly record video")
     args = ap.parse_args()
 
     try:
@@ -274,6 +360,39 @@ def main():
     logo = Image.open(os.path.join(ROOT, "assets/img/eagle-mark.png")).convert("RGBA")
     with open(os.path.join(ROOT, "data/content.json"), encoding="utf-8") as fh:
         tips = json.load(fh).get("tips") or []
+
+    global STATS
+    stats = compute_stats(tips)
+    STATS = (
+        (str(stats["total"]), "tips"),
+        (f'{stats["hit"]:.0f}%', "hit rate"),
+        (("+" if stats["roi"] >= 0 else "−") + f'{abs(stats["roi"]):.1f}%', "ROI"),
+    )
+
+    if args.weekly:
+        settled = [t for t in tips if t.get("status") in ("won", "lost")]
+        settled.sort(key=lambda t: t.get("kickoff") or "")
+        upcoming = sorted(
+            [t for t in tips if t.get("status") in ("pending", "upcoming")],
+            key=lambda t: t.get("kickoff") or "",
+        )
+        if not upcoming:
+            print("no upcoming tip to anchor the weekly video")
+            return 1
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, "weekly-record.mp4")
+        frames = render(upcoming[0], logo, path, ffmpeg, weekly=(stats, settled))
+        print(f"  social/weekly-record.mp4  ({os.path.getsize(path)//1024} KB, {frames} frames)")
+        with open(os.path.join(OUT, "captions.md"), "a", encoding="utf-8") as fh:
+            fh.write(
+                "## `social/weekly-record.mp4`\n\n```\n"
+                f'{stats["won"]}W-{stats["lost"]}L · {stats["hit"]:.0f}% hit rate · '
+                f'{stats["profit"]:+.2f}u · {stats["roi"]:+.1f}% ROI\n\n'
+                "Every pick posted before kick-off, then settled on the public record — "
+                "winners AND losers. Check it yourself: is.gd/ukaabtips\n"
+                "#footballtips #bettingtips #football #acca #transparency\n```\n\n"
+            )
+        return 0
 
     upcoming = [t for t in tips if t.get("status") in ("pending", "upcoming")]
     upcoming.sort(key=lambda t: t.get("kickoff") or "")

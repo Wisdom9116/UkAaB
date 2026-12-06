@@ -1,0 +1,68 @@
+name: Build TikTok videos
+
+# Renders vertical videos for every upcoming tip whenever the tips change,
+# plus the weekly "record check" video once a week.
+#
+# Trigger it manually from the Actions tab, or let it run:
+#   • automatically when data/content.json changes (i.e. you published tips)
+#   • every Sunday at 17:00 UTC, one hour before a typical kick-off window
+
+on:
+  workflow_dispatch:
+    inputs:
+      weekly:
+        description: "Also render the weekly record video"
+        type: boolean
+        default: true
+  push:
+    paths:
+      - "data/content.json"
+  schedule:
+    - cron: "0 17 * * 0" # Sundays, 17:00 UTC
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # ffmpeg comes bundled with imageio-ffmpeg, so no system packages needed
+      - name: Install renderer
+        run: pip install --quiet pillow imageio-ffmpeg
+
+      - name: Render videos for upcoming tips
+        run: python3 scripts/make-tiktok-video.py
+
+      - name: Render weekly record video
+        if: github.event_name != 'push' || github.event.inputs.weekly != 'false'
+        run: python3 scripts/make-tiktok-video.py --weekly
+
+      - name: Keep the repo light
+        run: |
+          # Instagram/TikTok don't need 20 historical clips in git
+          ls -1t social/*.mp4 | tail -n +13 | xargs -r rm --
+          du -sh social || true
+
+      - name: Commit new videos
+        run: |
+          git config user.name "UkAaB social bot"
+          git config user.email "social@users.noreply.github.com"
+          git add social
+          if git diff --quiet --cached; then
+            echo "no video changes"
+          else
+            git commit -m "social: refresh TikTok videos"
+            git push
+          fi
