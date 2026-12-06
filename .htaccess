@@ -6,6 +6,8 @@ ErrorDocument 404 /404.html
 # Correct MIME types
 AddType application/javascript .js
 AddType application/json .json
+AddType application/manifest+json .webmanifest
+AddType application/javascript .mjs
 
 # Let content.json always be re-fetched fresh (the admin panel updates it)
 <IfModule mod_headers.c>
