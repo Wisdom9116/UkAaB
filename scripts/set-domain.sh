@@ -12,6 +12,9 @@
 # =========================================================
 set -euo pipefail
 
+# Optional: skip the git commit/push (used for testing)
+NO_PUSH="${NO_PUSH:-0}"
+
 cd "$(dirname "$0")/.."
 
 NEW="${1:-}"
@@ -63,6 +66,11 @@ EOF
 
 # let app.js know the canonical base (used for absolute links if ever needed)
 echo "domain set: $NEW"
+
+if [ "$NO_PUSH" = "1" ]; then
+  echo "(NO_PUSH=1 — files written, nothing committed)"
+  exit 0
+fi
 
 git add -A
 git -c user.name="${GIT_AUTHOR_NAME:-UkAaB}" \
