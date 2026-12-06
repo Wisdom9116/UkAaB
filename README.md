@@ -215,6 +215,16 @@ loaded stay readable with no signal.
 | `assets/js/pwa.js` | install button + iOS instructions + update prompt |
 | `assets/img/icon-*.png` | app icons (192 / 512 / maskable / apple-touch) |
 
+### Android app (Google Play)
+
+A signed Android App Bundle is built by GitHub Actions and published to
+`downloads/`. Upload `downloads/ukaab-latest.aab` to Play (one-off US$25 account).
+Full guide, store listing text and the key-handling checklist:
+**[PLAY-STORE.md](PLAY-STORE.md)**.
+
+Test on a phone right now:
+<https://wisdom9116.github.io/UkAaB/downloads/ukaab-1.0.0.apk>
+
 ### Publishing to an app store (optional, costs money)
 
 - **Google Play:** ~$25 one-off. Wrap with [PWABuilder](https://pwabuilder.com) or
