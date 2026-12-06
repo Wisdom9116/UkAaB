@@ -164,11 +164,20 @@ step. It takes about 30 seconds:
 Your site is then public at **https://wisdom9116.github.io/UkAaB/** and every
 future push to `main` redeploys it automatically.
 
-## Custom domain (optional)
+## Custom domain
 
-Buy a domain (e.g. `ukaabtips.com`), then in **Settings → Pages → Custom domain**
-enter it and add the DNS records GitHub shows you. Finally add a `CNAME` file to
-the repo root containing just the domain name. HTTPS is a single checkbox.
+Target: **https://ukaabtips.com** — full step-by-step in **[DOMAIN.md](DOMAIN.md)**.
+
+Short version: buy the domain, point DNS at GitHub Pages
+(`A` records `185.199.108–111.153`, `www` CNAME → `wisdom9116.github.io`), then either
+run
+
+```bash
+./scripts/set-domain.sh ukaabtips.com
+```
+
+or add a `CNAME` file containing just the domain. Finish with
+**Settings → Pages → Enforce HTTPS**.
 
 ## Responsible gambling
 
