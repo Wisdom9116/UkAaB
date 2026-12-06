@@ -165,6 +165,15 @@ step. It takes about 30 seconds:
 Your site is then public at **https://wisdom9116.github.io/UkAaB/** and every
 future push to `main` redeploys it automatically.
 
+## Hosting on Freehostia (or any shared host)
+
+`ukaab-site.zip` contains the entire site ready to upload; `.htaccess` handles 404s,
+friendly URLs and HTTPS redirects. Full instructions, plus an important warning about
+`ukaab.com`, are in **[FREEHOSTIA.md](FREEHOSTIA.md)**.
+
+If you update the content, re-download the zip (or point `assets/js/content.js` at the
+raw GitHub URL) — details in that file.
+
 ## Custom domain
 
 Target: **https://ukaabtips.com** — full step-by-step in **[DOMAIN.md](DOMAIN.md)**.
