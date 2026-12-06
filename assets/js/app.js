@@ -165,7 +165,8 @@
   /* ---------------- shared partials ---------------- */
 
   const NAV = [
-    { href: "index.html", label: "Tips", key: "home" },
+    { href: "index.html", label: "Home", key: "home" },
+    { href: "tips.html", label: "Tips", key: "tips" },
     { href: "results.html", label: "Results", key: "results" },
     { href: "leaderboard.html", label: "Leaderboard", key: "leaderboard" },
     { href: "about.html", label: "About", key: "about" },
@@ -197,7 +198,7 @@
             <span></span>
           </button>
           <nav class="site-nav" id="siteNav" aria-label="Main">${navLinks}</nav>
-          <a class="btn btn-primary btn-sm header-cta" href="tips.html">Free tips</a>
+          <a class="btn btn-primary btn-sm header-cta" href="tips.html">Today's tips</a>
         </div>
       </header>`;
 
@@ -235,7 +236,8 @@
             <div>
               <h4>Site</h4>
               <ul>
-                <li><a href="index.html">Latest tips</a></li>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="tips.html">All tips</a></li>
                 <li><a href="results.html">Results</a></li>
                 <li><a href="leaderboard.html">Leaderboard</a></li>
                 <li><a href="about.html">About</a></li>
@@ -523,7 +525,7 @@
       q: params.get("q") || "",
       league: params.get("league") || "all",
       market: params.get("market") || "all",
-      status: params.get("status") || "upcoming",
+      status: params.get("status") || "all",
       sort: params.get("sort") || "kickoff",
     };
 
@@ -623,7 +625,7 @@
           state.q = "";
           state.league = "all";
           state.market = "all";
-          state.status = "upcoming";
+          state.status = "all";
           state.sort = "kickoff";
           if (search) search.value = "";
           if (leagueSel) leagueSel.value = "all";
@@ -632,7 +634,7 @@
           $$(".chip[data-status]").forEach((c) =>
             c.setAttribute(
               "aria-pressed",
-              c.getAttribute("data-status") === "upcoming" ? "true" : "false"
+              c.getAttribute("data-status") === "all" ? "true" : "false"
             )
           );
           sync();
@@ -648,7 +650,7 @@
       if (state.q) p.set("q", state.q);
       if (state.league !== "all") p.set("league", state.league);
       if (state.market !== "all") p.set("market", state.market);
-      if (state.status !== "upcoming") p.set("status", state.status);
+      if (state.status !== "all") p.set("status", state.status);
       if (state.sort !== "kickoff") p.set("sort", state.sort);
       const qs = p.toString();
       history.replaceState(null, "", qs ? `?${qs}` : location.pathname);

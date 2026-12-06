@@ -115,8 +115,35 @@ python3 -m http.server 8000
 ## Deployment
 
 Deployment is handled by `.github/workflows/pages.yml`, which publishes the
-repository root to GitHub Pages on every push to `main`. To enable it once:
-**Settings → Pages → Build and deployment → Source: GitHub Actions.**
+repository root to GitHub Pages on every push to `main`.
+
+**One-time switch-on (30 seconds):**
+
+1. Open <https://github.com/Wisdom9116/UkAaB/settings/pages>
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. Open the **Actions** tab and re-run the *Deploy site to GitHub Pages*
+   workflow (or just push any change).
+
+The site then lives at **https://wisdom9116.github.io/UkAaB/** and redeploys
+automatically every time you push to `main`.
+
+## Enabling the live URL (one click, owner only)
+
+GitHub only lets the repository owner switch on Pages, so this is the one manual
+step. It takes about 30 seconds:
+
+1. Open <https://github.com/Wisdom9116/UkAaB/settings/pages>
+2. Under **Build and deployment → Source**, pick **GitHub Actions**.
+3. Go to the **Actions** tab → *Deploy site to GitHub Pages* → **Re-run all jobs**.
+
+Your site is then public at **https://wisdom9116.github.io/UkAaB/** and every
+future push to `main` redeploys it automatically.
+
+## Custom domain (optional)
+
+Buy a domain (e.g. `ukaabtips.com`), then in **Settings → Pages → Custom domain**
+enter it and add the DNS records GitHub shows you. Finally add a `CNAME` file to
+the repo root containing just the domain name. HTTPS is a single checkbox.
 
 ## Responsible gambling
 

@@ -1,4 +1,5 @@
 node_modules/
+.devtest/
 .next/
 .DS_Store
 *.log
