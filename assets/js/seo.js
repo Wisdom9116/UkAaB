@@ -84,8 +84,15 @@
     });
 
     function item(t) {
+      // pending tips must not claim a result
       var state =
-        t.status === "won" ? "Won" : t.status === "lost" ? "Lost" : "Void";
+        t.status === "won"
+          ? "Result: Won."
+          : t.status === "lost"
+          ? "Result: Lost."
+          : t.status === "void" || t.status === "push"
+          ? "Result: Void, stake returned."
+          : "Awaiting kick-off.";
       var score = t.resultScore ? " Final score " + esc(t.resultScore) + "." : "";
       return (
         "<li>" +
@@ -105,7 +112,7 @@
         ", staked " +
         esc(t.stake) +
         "u." +
-        (state ? " Result: " + state + "." : "") +
+        (state ? " " + state : "") +
         score +
         " " +
         esc(t.analysis) +
