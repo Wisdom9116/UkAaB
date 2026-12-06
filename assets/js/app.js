@@ -261,6 +261,7 @@
                 <li><a href="tips.html">All tips</a></li>
                 <li><a href="results.html">Results</a></li>
                 <li><a href="leaderboard.html">Leaderboard</a></li>
+                <li><a href="ukaab-tips.html">UkAaB tips</a></li>
                 <li><a href="about.html">About</a></li>
                 <li><a href="privacy.html">Privacy</a></li>
                 <li><a href="downloads/ukaab-latest.apk" download>Android app</a></li>

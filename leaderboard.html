@@ -7,10 +7,11 @@
   <meta name="description" content="Football tipster leaderboard ranked by ROI on settled bets, with hit rate, profit and volume. Transparent records, minimum three settled bets to rank." />
   <meta name="theme-color" content="#04070c" />
   <link rel="canonical" href="https://wisdom9116.github.io/UkAaB/leaderboard.html" />
+  <meta property="og:url" content="https://wisdom9116.github.io/UkAaB/leaderboard.html" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Tipster Leaderboard — UkAaB" />
   <meta property="og:description" content="Football tipsters ranked by ROI on settled bets." />
-  <meta property="og:image" content="https://wisdom9116.github.io/UkAaB/assets/img/hero-stadium.jpg" />
+  <meta property="og:image" content="https://wisdom9116.github.io/UkAaB/assets/img/og-ukaab.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23041008'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -65,10 +66,15 @@
 
   <div id="site-footer"></div>
 
+    <!-- Static, crawlable copy of the tips (hidden visually, read by search engines) -->
+    <div id="static-tips" class="sr-only" aria-hidden="false"></div>
+    <script type="application/ld+json" id="seo-jsonld"></script>
+
   <script src="data/tips.js"></script>
   <script src="assets/js/content.js"></script>
   <script src="assets/js/app.js"></script>
   <script src="assets/js/pwa.js"></script>
+  <script src="assets/js/seo.js"></script>
   <style>
     @media (max-width: 900px) { .lb-split { grid-template-columns: 1fr !important; } }
   </style>

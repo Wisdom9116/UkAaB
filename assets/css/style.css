@@ -1684,3 +1684,19 @@ select.field option {
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
 }
+
+/* ---------------------------------------------------------
+   Visually hidden but readable by search engines and
+   screen readers (used by the static SEO tip list)
+   --------------------------------------------------------- */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,4 +1,16 @@
+# UkAaB — football betting tips
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /downloads/*.aab
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
 Sitemap: https://wisdom9116.github.io/UkAaB/sitemap.xml

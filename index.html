@@ -7,12 +7,15 @@
   <meta name="description" content="Free football betting tips published before kick-off: match winners, goals markets, handicaps and corners from leagues around the world. Every pick is settled and tracked with a public ROI record." />
   <meta name="theme-color" content="#04070c" />
   <link rel="canonical" href="https://wisdom9116.github.io/UkAaB/" />
+  <meta property="og:url" content="https://wisdom9116.github.io/UkAaB/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="UkAaB" />
   <meta property="og:title" content="UkAaB — Free Football Betting Tips" />
   <meta property="og:description" content="Independent football predictions published before kick-off and settled against the final score. Transparent ROI, no cherry picking." />
-  <meta property="og:image" content="https://wisdom9116.github.io/UkAaB/assets/img/hero-stadium.jpg" />
+  <meta property="og:image" content="https://wisdom9116.github.io/UkAaB/assets/img/og-ukaab.png" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="UkAaB — Free Football Betting Tips, Results & Track Record" />
+  <meta name="twitter:image" content="https://wisdom9116.github.io/UkAaB/assets/img/og-ukaab.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23041008'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -182,14 +185,29 @@
         </div>
       </div>
     </section>
+      <section class="mt-4" style="margin-bottom:50px" id="what-is-ukaab">
+        <h2>What is UkAaB?</h2>
+        <p>
+          UkAaB (pronounced “you-kab”) is a free football tipping page. Every tip is
+          published before kick-off with the market, decimal odds and stake, then settled
+          against the real final score — winners and losers both stay published.
+          <a href="ukaab-tips.html">Read what UkAaB tips include, and how the record is calculated →</a>
+        </p>
+      </section>
+
   </main>
 
   <div id="site-footer"></div>
+
+    <!-- Static, crawlable copy of the tips (hidden visually, read by search engines) -->
+    <div id="static-tips" class="sr-only" aria-hidden="false"></div>
+    <script type="application/ld+json" id="seo-jsonld"></script>
 
   <script src="data/tips.js"></script>
   <script src="assets/js/content.js"></script>
   <script src="assets/js/app.js"></script>
   <script src="assets/js/pwa.js"></script>
+  <script src="assets/js/seo.js"></script>
   <style>
     @media (max-width: 900px) {
       .split { grid-template-columns: 1fr !important; }

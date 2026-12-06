@@ -11,7 +11,7 @@
    app: content.json is fetched network-first on every load.
    ========================================================= */
 
-const VERSION = "ukaab-v3";
+const VERSION = "ukaab-v4";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 
@@ -21,6 +21,7 @@ const SHELL = [
   "./tips.html",
   "./results.html",
   "./leaderboard.html",
+  "./ukaab-tips.html",
   "./about.html",
   "./privacy.html",
   "./404.html",

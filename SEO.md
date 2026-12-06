@@ -1,0 +1,89 @@
+# 🔍 Getting found — UkAaB search plan
+
+Goal: when someone searches **“ukaab”**, **“ukaab tips”** or **“UKaab football
+tips”**, your site is the first result. Here is the honest version of how that
+happens and what is already wired up.
+
+---
+
+## What was done to the site
+
+| Change | Why it matters |
+| --- | --- |
+| `<title>`/description tuned per page, all include “UkAaB” + “tips” | The words in your title are the strongest ranking signal for your brand |
+| **Crawlable tip text** (`assets/js/seo.js`) | The tips used to exist only after JavaScript ran; now every tip is also written as real HTML in `#static-tips` — Google indexes all 33 picks with team names, markets and results |
+| **JSON-LD** `WebSite`, `Organization`, `WebPage`, `Dataset`, `FAQPage` | Tells Google what “UkAaB” *is*, that the tip record is data, and gives it Q&A snippets to quote |
+| `ukaab-tips.html` — a page about the brand itself | The page that should rank for “what is ukaab”, “ukaab tips explained” |
+| `og:url`, `twitter:title`, 1200×630 share card | Links look correct when shared on Telegram/WhatsApp/X, which drives the clicks that raise rankings |
+| `robots.txt` with `Sitemap:` + per-bot allow rules | Explicit invitation to Googlebot, Bingbot, DuckDuckBot |
+| `sitemap.xml` with `lastmod` on 7 URLs | Faster, more complete discovery |
+| `404.html` set to `noindex` | Stops junk URLs diluting the domain |
+| Home page “What is UkAaB?” block linking the brand page | Internal links pass authority to the page that must rank |
+| Footer link “UkAaB tips” on every page | Every page strengthens the brand page |
+
+---
+
+## The part only you can do (10 minutes, free)
+
+Search engines need to be told the site exists. These are manual, one-time
+submissions:
+
+1. **Google Search Console** — <https://search.google.com/search-console>
+   - Add property → *URL prefix* → `https://wisdom9116.github.io/UkAaB/`
+   - Verify with the **HTML tag** method: Google gives you a
+     `<meta name="google-site-verification" content="…" />` line — paste it in
+     the `<head>` of `index.html` and tell me, or paste it here and I'll add it.
+   - Then **Sitemaps → Add sitemap** → `sitemap.xml`
+   - Then **URL inspection** → paste your homepage → *Request indexing*.
+2. **Bing Webmaster Tools** — <https://www.bing.com/webmasters>
+   (same idea; you can import directly from Search Console once it's verified)
+3. **DuckDuckGo** uses Bing's index, so step 2 covers it.
+
+That is the *only* way to guarantee Google knows about the site quickly.
+Without it, discovery can take weeks.
+
+---
+
+## The uncomfortable truth about ranking #1
+
+- **“ukaab tips” (unique, brand-like)** — you can realistically own this within
+  a few weeks, because nobody else targets those exact words. This is where the
+  work above pays off.
+- **“football betting tips” (generic)** — you will not reach #1 on a brand-new
+  `github.io` subdomain. That SERP is held by sites with years of authority and
+  thousands of backlinks. Anyone promising otherwise is selling something.
+- **The `github.io` address hurts you.** Google treats `*.github.io` as a
+  shared hosting domain, and it is much weaker than a real domain. **A real
+  domain (`ukaabtips.com`) is the single biggest available ranking upgrade** —
+  it costs roughly $10/year, and `DOMAIN.md` has the switch procedure.
+
+## What actually moves the needle from here
+
+1. **Post tips consistently.** Fresh, dated content on the same URL every day is
+   the strongest signal you control. A site with 33 tips and no activity will
+   sink; one with a new tip daily will climb.
+2. **Get links from places that already talk football.** Telegram channels,
+   football forums, Reddit threads (`r/SoccerBetting` rules permitting), tipster
+   directories (e.g. betting-tips listings), and any site that will mention
+   “UkAaB”. Ten real links from football pages beat a thousand spam links.
+3. **Make each big match its own URL.** Right now all tips live on one page. If
+   you want, I can generate `/tips/arsenal-v-inter/`-style pages per fixture —
+   each one can rank for “Arsenal v Inter prediction”, which is where real
+   search traffic for tipping sites comes from.
+4. **Keep the record visible.** Searchers and Google both reward the
+   transparency you already have; it is your differentiator against tipster
+   spam.
+5. **Don't buy links or use PBNs.** Google's spam systems will bury the site
+   permanently, and it's the fastest way to lose the domain.
+
+## Realistic timeline
+
+| When | Expect |
+| --- | --- |
+| Days 1–7 | Google discovers the site (after Search Console submission) |
+| Weeks 2–6 | Ranking top 10 for “ukaab tips” / “UKaab” |
+| Months 2–4 | First page for “ukaab football tips”, some long-tail fixture queries |
+| Ongoing | Generic terms only after a real domain + consistent daily tips + inbound links |
+
+I can check progress for you any time — just ask me to “check the Google
+status” and I'll look up what's indexed.
