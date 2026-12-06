@@ -83,12 +83,6 @@ jobs:
           if [ $status -ne 0 ]; then
             echo "---- gradle tail ----"
             tail -n 40 build.log
-            AAR=$(find ~/.gradle/caches -name "androidbrowserhelper-2.5.0*.aar" | head -n1)
-            echo "AAR: $AAR"
-            if [ -n "$AAR" ]; then
-              mkdir -p /tmp/abh && cd /tmp/abh && unzip -o -q "$AAR" classes.jar && \
-              javap -classpath classes.jar com.google.androidbrowserhelper.trusted.LauncherActivity | head -n 30 | while IFS= read -r line; do echo "::error::API $line"; done
-            fi
             grep -E "^(e:|error:|FAILURE|\* What went wrong|Caused by)" -A3 build.log | head -n 40 | while IFS= read -r line; do
               echo "::error::$line"
             done
