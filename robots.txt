@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
+Disallow: /admin/
 Sitemap: https://wisdom9116.github.io/UkAaB/sitemap.xml
