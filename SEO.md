@@ -93,6 +93,28 @@ Without it, discovery can take weeks.
 5. **Don't buy links or use PBNs.** Google's spam systems will bury the site
    permanently, and it's the fastest way to lose the domain.
 
+## Status log
+
+- **2026-12-06** — Search Console verified (HTML tag in `index.html`).
+  URL inspection: *“URL is on Google — Page is indexed”*, HTTPS valid,
+  **Datasets: 1 valid item detected** (schema.org accepted).
+- **2026-12-06** — Brand signals strengthened: “UkAaB Tips” moved to the front of
+  the title, the H1 now names the brand, and an on-page FAQ answers “what does
+  UkAaB mean” while disambiguating from the Indian clothing store *Ukaab*, the
+  Punjabi song “Ukaab (Eagle)” and media accounts using similar names.
+
+### Who currently ranks for “ukaab”
+
+| Result | What it is | Threat |
+| --- | --- | --- |
+| ukaab.com | Indian clothing/shop site | **Same exact word** — the main competitor |
+| “Ukaab (Eagle)” | Punjabi song on Gaana | Moderate (audio intent) |
+| @ukaab_media | Instagram/TikTok media account | Moderate (social intent) |
+
+None of them cover football, and none use the phrase “ukaab tips”. That phrase
+is free — it is the one to own first, and the FAQ + fixture pages are aimed at
+it.
+
 ## Realistic timeline
 
 | When | Expect |
