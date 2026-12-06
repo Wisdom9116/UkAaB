@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About &amp; How the Tips Are Picked — UkAaB</title>
+  <meta name="description" content="How UkAaB selects football betting tips: market-first research, value pricing, staking in units, and a public record settled against the final score. Plus responsible gambling guidance." />
+  <meta name="theme-color" content="#04070c" />
+  <link rel="canonical" href="https://wisdom9116.github.io/UkAaB/about.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="About UkAaB — how the tips are picked" />
+  <meta property="og:description" content="Method, staking, honesty and responsible gambling." />
+  <meta property="og:image" content="assets/img/hero-stadium.jpg" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23041008'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body data-page="about">
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="wrap">
+      <div class="page-head">
+        <span class="kicker">About</span>
+        <h1>How these tips get picked</h1>
+        <p>UkAaB is a public football tipping record. The point isn't to look clever on a good weekend — it's to publish prices before kick-off and let the results speak.</p>
+      </div>
+
+      <div class="prose">
+        <h2>The method</h2>
+        <p>Each pick starts from data, not from a hunch. I look at expected goals for and against, shot and shot-on-target volumes, set-piece and corner frequency, squad availability and rotation risk, then compare my own price with the best available bookmaker price.</p>
+        <ul>
+          <li><strong>Market first.</strong> I pick the market where the edge is clearest — often goals lines, corners or team totals rather than the headline 1X2.</li>
+          <li><strong>Value, not winners.</strong> A 1.30 shot can be a bad bet and a 6.50 correct score can be a good one. The question is always price versus probability.</li>
+          <li><strong>Stake in units.</strong> Stronger edges get 2–3u, speculative ones get 0.25–0.5u. 1u is 1% of a bankroll, so a full losing week never ends the season.</li>
+          <li><strong>Write the reason.</strong> Every tip carries a short case. If I can't explain it in a few lines, it doesn't go up.</li>
+        </ul>
+
+        <h2>What gets published</h2>
+        <p>Tips are posted as fixtures approach, typically 12–72 hours before kick-off. Each entry includes the competition, the fixture, the market, the selection, decimal odds, stake, confidence out of five and a brief analysis. Once the match finishes the tip is settled with the final score and marked won, lost or void.</p>
+        <p>Results are scored with a simple formula: a winner returns stake × (odds − 1), a loser costs the stake, a void returns it. ROI is total profit divided by total staked on settled bets. No compounding, no cherry picking, no deleted losers.</p>
+
+        <h2>Who is behind it</h2>
+        <p>UkAaB is run by Wisdom, a football punter who has tracked bets in a spreadsheet for years and got tired of tipsters who only post screenshots of the wins. Guest tipsters occasionally contribute picks and are held to the same settlement rules — their records appear separately on the leaderboard.</p>
+
+        <h2>Honest expectations</h2>
+        <p>Most tipsters lose money over time. A realistic long-term target for a good football tipster is a few percent ROI over hundreds of bets, with long losing runs along the way. Anyone promising guaranteed daily wins is selling something. Treat every tip here as a starting point for your own research.</p>
+
+        <div class="note mt-6">
+          <strong>Responsible gambling.</strong> You must be 18 or over. Never bet more than you can afford to lose, never chase losses, and set a deposit limit before you start. If gambling is affecting your life, stop and seek support — in the UK contact <a href="https://www.begambleaware.org" rel="noopener" target="_blank" style="color:#8ef5bd;text-decoration:underline">BeGambleAware</a>, and locally look for your national gambling helpline.
+        </div>
+
+        <h2 class="mt-6">Contact</h2>
+        <p>Want a tip explained, spotted an error in a result, or interested in contributing as a guest tipster? Reach out on the channels below — this site is maintained as an open record.</p>
+        <p class="small muted" id="contact-lines"></p>
+      </div>
+
+      <div class="cta-band mt-6" style="margin-bottom:50px">
+        <div>
+          <h2>See the record for yourself.</h2>
+          <p>Every tip, every settlement, every unit of profit and loss is on the site.</p>
+        </div>
+        <div class="actions">
+          <a href="results.html" class="btn btn-primary">View results</a>
+          <a href="tips.html" class="btn btn-ghost">Today's tips</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="data/tips.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var s = window.SITE || {};
+      var lines = [];
+      if (s.email) lines.push('Email: <a href="mailto:' + s.email + '" style="color:#8ef5bd;text-decoration:underline">' + s.email + "</a>");
+      if (s.telegram) lines.push('Telegram: <a href="' + s.telegram + '" rel="noopener" target="_blank" style="color:#8ef5bd;text-decoration:underline">' + s.telegram + "</a>");
+      if (s.instagram) lines.push('Instagram: <a href="' + s.instagram + '" rel="noopener" target="_blank" style="color:#8ef5bd;text-decoration:underline">' + s.instagram + "</a>");
+      if (s.x) lines.push('X: <a href="' + s.x + '" rel="noopener" target="_blank" style="color:#8ef5bd;text-decoration:underline">' + s.x + "</a>");
+      var el = document.getElementById("contact-lines");
+      if (el) {
+        el.innerHTML = lines.length
+          ? lines.join("<br />")
+          : "Contact details are being set up — check back soon.";
+      }
+    });
+  </script>
+</body>
+</html>

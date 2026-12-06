@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Settled Results &amp; Profit Curve — UkAaB</title>
+  <meta name="description" content="Every settled football betting tip, the final score, and the running profit curve in units. Full transparent record including losing bets." />
+  <meta name="theme-color" content="#04070c" />
+  <link rel="canonical" href="https://wisdom9116.github.io/UkAaB/results.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Settled Results &amp; Profit Curve — UkAaB" />
+  <meta property="og:description" content="Transparent football betting record: every settled tip and the running profit curve." />
+  <meta property="og:image" content="assets/img/hero-stadium.jpg" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23041008'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body data-page="results">
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="wrap">
+      <div class="page-head">
+        <span class="kicker">Accountability</span>
+        <h1>Settled results</h1>
+        <p>This is the full record — winners and losers. Each tip is scored against the final score, staked in units, and the running profit curve is drawn from those numbers only.</p>
+      </div>
+
+      <div class="stats" id="results-stats" style="margin-bottom:22px"></div>
+
+      <div class="curve-card" style="margin-bottom:30px">
+        <div class="curve-head">
+          <div>
+            <h3>Running profit</h3>
+            <p class="small muted">Cumulative units, oldest settled tip to newest.</p>
+          </div>
+          <div class="center">
+            <div class="big" id="curve-total">+0.00u</div>
+            <p class="small muted">Total P/L</p>
+          </div>
+        </div>
+        <div id="profit-curve"></div>
+      </div>
+
+      <div class="section-head" style="margin-bottom:16px">
+        <div>
+          <span class="kicker">Match log</span>
+          <h2 style="font-size:1.3rem">Every settled tip</h2>
+        </div>
+        <a href="tips.html?status=upcoming" class="btn btn-ghost btn-sm">See upcoming →</a>
+      </div>
+
+      <div class="result-list" id="results-list" style="margin-bottom:50px"></div>
+
+      <div class="note" style="margin-bottom:50px">
+        <strong>Scoring rules:</strong> won = stake × (odds − 1) profit · lost = −stake · void = 0.
+        ROI = total profit ÷ total staked on settled bets. Stakes are flat units, not compounding.
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="data/tips.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

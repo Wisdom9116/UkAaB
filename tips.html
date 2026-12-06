@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Today's Football Betting Tips — UkAaB</title>
+  <meta name="description" content="Browse free football betting tips by league, market and status: match results, over/under goals, BTTS, Asian handicaps, corners and team totals. Published before kick-off." />
+  <meta name="theme-color" content="#04070c" />
+  <link rel="canonical" href="https://wisdom9116.github.io/UkAaB/tips.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Today's Football Betting Tips — UkAaB" />
+  <meta property="og:description" content="Filter free football tips by league, market and status." />
+  <meta property="og:image" content="assets/img/hero-stadium.jpg" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23041008'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body data-page="tips">
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="wrap">
+      <div class="page-head">
+        <span class="kicker">The feed</span>
+        <h1>Football betting tips</h1>
+        <p>Every pick published on UkAaB, with the market, decimal odds, stake in units and confidence. Filter by competition or market, then copy a pick straight to your notes.</p>
+      </div>
+
+      <div class="filters" role="search">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input class="field" id="f-q" type="search" placeholder="Search team, competition or pick…" aria-label="Search tips" />
+        </div>
+        <select class="field" id="f-league" aria-label="Filter by competition" style="flex:0 1 190px"></select>
+        <select class="field" id="f-market" aria-label="Filter by market" style="flex:0 1 190px"></select>
+        <select class="field" id="f-sort" aria-label="Sort tips" style="flex:0 1 165px">
+          <option value="kickoff">Kick-off soon</option>
+          <option value="kickoff_desc">Newest fixtures</option>
+          <option value="odds">Highest odds</option>
+          <option value="confidence">Highest confidence</option>
+        </select>
+      </div>
+
+      <div class="mt-4" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="chip-row" role="group" aria-label="Filter by status">
+          <button class="chip" data-status="upcoming" aria-pressed="true">Upcoming</button>
+          <button class="chip" data-status="settled" aria-pressed="false">Settled</button>
+          <button class="chip" data-status="won" aria-pressed="false">Won</button>
+          <button class="chip" data-status="lost" aria-pressed="false">Lost</button>
+          <button class="chip" data-status="all" aria-pressed="false">Everything</button>
+        </div>
+        <span class="small muted" id="result-count" style="margin-left:auto"></span>
+      </div>
+
+      <div class="tips-grid mt-4" id="tips-grid" style="margin-bottom:50px"></div>
+
+      <div class="note" style="margin-bottom:50px">
+        <strong>How to read a tip:</strong> odds are decimal (2.10 = 11/10). A stake of 1u means 1% of your bankroll,
+        so a 2u tip is a 2% outlay. Void means the bet was refunded — for example a handicap that landed exactly on the line.
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="data/tips.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
