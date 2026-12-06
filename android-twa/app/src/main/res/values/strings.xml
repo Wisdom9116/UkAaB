@@ -10,4 +10,5 @@
             }
         }]
     </string>
+    <string name="no_browser">No web browser found. Install Chrome to use UkAaB.</string>
 </resources>
