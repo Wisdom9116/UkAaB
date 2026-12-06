@@ -1700,3 +1700,13 @@ select.field option {
   white-space: nowrap;
   border: 0;
 }
+
+/* Fixture pages: the card headline is a link, but must still look like a headline */
+.fixture a.fixture-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.fixture a.fixture-link:hover { color: var(--accent, #3ddc84); }

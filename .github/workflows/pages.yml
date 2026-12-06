@@ -33,6 +33,11 @@ jobs:
         with:
           enablement: true
 
+      # Regenerate the per-fixture SEO pages + sitemap from data/content.json,
+      # so the published pages can never drift from the tips the admin panel saves.
+      - name: Build fixture pages and sitemap
+        run: python3 scripts/build-site.py
+
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
@@ -41,3 +46,9 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # After the new version is live, tell Bing/DuckDuckGo/Yandex about the
+      # pages that changed. Never fails the build if the API is unreachable.
+      - name: Notify search engines (IndexNow)
+        continue-on-error: true
+        run: python3 scripts/ping-search.py

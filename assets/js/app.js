@@ -261,6 +261,7 @@
                 <li><a href="tips.html">All tips</a></li>
                 <li><a href="results.html">Results</a></li>
                 <li><a href="leaderboard.html">Leaderboard</a></li>
+                <li><a href="tips/">Fixture pages</a></li>
                 <li><a href="ukaab-tips.html">UkAaB tips</a></li>
                 <li><a href="about.html">About</a></li>
                 <li><a href="privacy.html">Privacy</a></li>
@@ -333,6 +334,20 @@
       .join("")}</span>`;
   }
 
+  /* The static page for a fixture (built by scripts/build-fixture-pages.py) */
+  function fixtureSlug(tip) {
+    return String(tip.homeTeam + " v " + tip.awayTeam)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  function fixtureHref(tip) {
+    const depth = (location.pathname.match(/\//g) || []).length; // 2 = /UkAaB/
+    const prefix = depth > 2 ? "../" : "";
+    return prefix + "tips/" + fixtureSlug(tip) + "/";
+  }
+
   function tipCard(tip) {
     const score = tip.resultScore
       ? `<span class="score-badge">${esc(tip.resultScore)}</span>`
@@ -346,9 +361,11 @@
         </div>
 
         <h3 class="fixture">
-          <span>${esc(tip.homeTeam)}</span>
-          <span class="v">v</span>
-          <span>${esc(tip.awayTeam)}</span>
+          <a class="fixture-link" href="${fixtureHref(tip)}">
+            <span>${esc(tip.homeTeam)}</span>
+            <span class="v">v</span>
+            <span>${esc(tip.awayTeam)}</span>
+          </a>
           ${score}
         </h3>
 

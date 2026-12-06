@@ -13,4 +13,7 @@ Allow: /
 User-agent: DuckDuckBot
 Allow: /
 
+# fixture prediction pages
+Allow: /tips/
+
 Sitemap: https://wisdom9116.github.io/UkAaB/sitemap.xml

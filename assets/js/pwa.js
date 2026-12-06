@@ -158,8 +158,11 @@
     if (location.protocol === "file:") return;
 
     window.addEventListener("load", function () {
+      // the worker lives at the site root, so resolve it explicitly — fixture
+      // pages live one or two directories deep (tips/<slug>/)
+      var swUrl = location.pathname.indexOf("/UkAaB/") > -1 ? "/UkAaB/sw.js" : "sw.js";
       navigator.serviceWorker
-        .register("sw.js", { scope: "./" })
+        .register(swUrl, { scope: "/UkAaB/" })
         .then(function (reg) {
           reg.addEventListener("updatefound", function () {});
           if (reg.waiting) offerUpdate(reg);
