@@ -115,6 +115,22 @@ None of them cover football, and none use the phrase “ukaab tips”. That phra
 is free — it is the one to own first, and the FAQ + fixture pages are aimed at
 it.
 
+### First real search result (2026-12-06)
+
+Searching **"ukaab tips"** returned okaybat.com and pukatips.com — no UkAaB.
+That is not an indexing failure, it is a **relevance/authority** failure: no page
+on the web links to this site using the words “ukaab tips”, so Google treats the
+phrase as unrelated and guesses at near-matches.
+
+Response, all shipped:
+
+- league + market link hubs on the home page (`tips.html?league=…`, `?market=…`)
+- `feed.xml` RSS (30 items) advertised in `<head>`, `robots.txt` and the sitemap
+- `assets/img/fixture-share.jpg` for sharing fixture pages
+- **`PROMOTE.md`** — copy-paste posts for Telegram/Reddit/forums/directories
+
+The remaining work is off-site: links and mentions. See `PROMOTE.md`.
+
 ## Realistic timeline
 
 | When | Expect |
