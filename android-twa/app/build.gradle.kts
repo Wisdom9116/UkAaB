@@ -21,7 +21,6 @@ android {
         targetSdk = 35
         versionCode = versionCodeArg
         versionName = versionNameArg
-        resValue("string", "app_name", "UkAaB")
     }
 
     signingConfigs {

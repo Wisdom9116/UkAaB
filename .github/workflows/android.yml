@@ -75,9 +75,20 @@ jobs:
           KEYSTORE_PASSWORD="$(cat keystore.password.txt)"
           KEY_PASSWORD="$(cat signing-password.txt)"
           export KEYSTORE_PASSWORD KEY_PASSWORD
-          gradle --no-daemon bundleRelease assembleRelease \
+          set +e
+          gradle --no-daemon --stacktrace bundleRelease assembleRelease \
             -PversionName="${{ github.event.inputs.version_name || '1.0.0' }}" \
-            -PversionCode="${{ github.event.inputs.version_code || '1' }}"
+            -PversionCode="${{ github.event.inputs.version_code || '1' }}" > build.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "---- gradle tail ----"
+            tail -n 40 build.log
+            grep -E "^(e:|error:|FAILURE|\* What went wrong|Caused by)" -A3 build.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit $status
+          fi
+          tail -n 12 build.log
 
       - name: Show outputs
         working-directory: android-twa
