@@ -130,6 +130,9 @@ def build_zip():
         "about.html", "privacy.html", "ukaab-tips.html", "404.html",
         "robots.txt", "sitemap.xml", ".htaccess", "manifest.webmanifest",
         "sw.js", "assets", "data", "tips", "admin", ".well-known", "downloads",
+        # link-in-bio page, the Hub app, and the admin token help page — these are
+        # reachable from the site, so the copy-on-a-host bundle must include them
+        "links.html", "ADMIN-TOKEN.html", "ukaab-hub/index.html",
     ]
     if os.path.exists(target):
         os.remove(target)

@@ -8,8 +8,11 @@
 (function () {
   "use strict";
 
+  // A browser without matchMedia (or an old WebView) must not stop the
+  // rest of the page from working — fall back to the iOS flag.
   var isStandalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(display-mode: standalone)").matches) ||
     window.navigator.standalone === true;
 
   var isIOS =
