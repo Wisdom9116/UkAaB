@@ -80,8 +80,8 @@
   }
 
   /* GitHub lets you READ with a read-only token, so signing in proves nothing.
-     This probes the permission instead: it asks for the write endpoint without
-     changing data (an empty PUT is rejected before anything is modified). */
+     Reading the repo as its owner returns `permissions.push`, which is exactly
+     the right we need — check it before accepting the token. */
   async function checkWriteAccess() {
     try {
       const res = await fetch(API + `/repos/${OWNER}/${REPO}`, { headers: authHeaders() });
