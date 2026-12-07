@@ -306,3 +306,18 @@ code {
     margin: 18px auto;
   }
 }
+
+/* ---- token expired: inline re-auth so edits are never lost ---- */
+.reauth {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: #2a1216;
+  border-bottom: 1px solid rgba(253, 164, 175, .35);
+  padding: 14px 16px;
+}
+.reauth-inner { max-width: 980px; margin: 0 auto; display: grid; gap: 10px; }
+.reauth-inner strong { color: #ffd7dc; font-size: 14px; }
+.reauth-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.reauth-form .field { flex: 1 1 240px; }
+.reauth .btn-primary { background: #3ddc84; color: #04150c; border-color: #3ddc84; }

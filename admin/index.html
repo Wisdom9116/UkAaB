@@ -52,8 +52,14 @@
           <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:#8ef5bd;font-weight:600">Open the token page</a> (sign in if asked)</li>
           <li>Repository access → <em>Only select repositories</em> → <code>Wisdom9116/UkAaB</code></li>
           <li>Permissions → Repository permissions → <strong>Contents: Read and write</strong></li>
-          <li>Generate, copy the token and paste it here</li>
+          <li>Set an expiry you will remember (<em>90 days</em> is fine) → <strong>Generate token</strong></li>
+          <li>Copy it once and paste it below — GitHub never shows it again</li>
         </ol>
+        <p class="small" style="background:rgba(61,220,132,.08);border-left:3px solid #3ddc84;padding:8px 10px;border-radius:6px;margin:0 0 12px">
+          <strong>If Publish says “Resource not accessible”</strong>, the token went read-only or expired.
+          Nothing is lost: open the token page, fix <em>Contents</em> to <strong>Read and write</strong>
+          (or make a new token) and paste it again.
+        </p>
         <input class="field" id="token-input" type="password" placeholder="github_pat_…" autocomplete="off" />
         <button class="btn btn-primary btn-sm" id="token-btn" style="margin-top:10px;width:100%">
           Save token &amp; sign in
@@ -68,6 +74,29 @@
   </main>
 
   <!-- ================= APP ================= -->
+  <!-- Shown when a publish is rejected: the token expired or lost its rights -->
+  <div class="reauth" id="reauth" hidden>
+    <div class="reauth-inner">
+      <div>
+        <strong>Your GitHub token expired or lost its permission.</strong>
+        <p class="small muted" style="margin:4px 0 0">
+          Nothing was saved. Create a new fine-grained token with
+          <em>Contents: Read and write</em> on <code>Wisdom9116/UkAaB</code>,
+          paste it here and press Retry — your edits stay on screen.
+        </p>
+        <p class="small" style="margin:6px 0 0">
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Create a new token ↗</a>
+          <a href="https://github.com/settings/tokens" target="_blank" rel="noopener" class="small" style="margin-left:10px;color:#8ef5bd">Manage existing tokens</a>
+        </p>
+      </div>
+      <div class="reauth-form">
+        <input class="field" id="reauth-input" type="password" placeholder="github_pat_…" autocomplete="off" />
+        <button class="btn btn-primary btn-sm" id="reauth-btn">Sign in again</button>
+      </div>
+      <p class="small" id="reauth-status"></p>
+    </div>
+  </div>
+
   <main class="admin-main" id="app-view" hidden>
     <nav class="admin-tabs" role="tablist">
       <button class="admin-tab is-active" data-tab="tips" role="tab">Tips <span class="count" id="count-tips"></span></button>

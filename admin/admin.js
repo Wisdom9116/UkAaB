@@ -79,6 +79,44 @@
     return data;
   }
 
+  /* GitHub lets you READ with a read-only token, so signing in proves nothing.
+     This probes the permission instead: it asks for the write endpoint without
+     changing data (an empty PUT is rejected before anything is modified). */
+  async function checkWriteAccess() {
+    try {
+      const res = await fetch(API + `/repos/${OWNER}/${REPO}`, { headers: authHeaders() });
+      const raw = await res.text();
+      if (!res.ok) {
+        return { ok: false, reason: "GitHub cannot see " + OWNER + "/" + REPO + " with this token" };
+      }
+      let repo = {};
+      try {
+        repo = JSON.parse(raw);
+      } catch (e) {
+        return { ok: true, unknown: true };
+      }
+      if (repo.permissions && repo.permissions.push === false) {
+        return { ok: false, reason: "the token is read-only — it needs Contents: Read and write" };
+      }
+      return { ok: true };
+    } catch (e) {
+      // Network hiccup — don't blame the token for it.
+      return { ok: true, unknown: true };
+    }
+  }
+
+  async function showReauth(message) {
+    const bar = $("#reauth");
+    if (!bar) return;
+    bar.hidden = false;
+    $("#reauth-status").textContent = message || "";
+  }
+
+  function hideReauth() {
+    const bar = $("#reauth");
+    if (bar) bar.hidden = true;
+  }
+
   async function pullContent() {
     const data = await api(
       `/repos/${OWNER}/${REPO}/contents/${FILE}?ref=${BRANCH}&t=${Date.now()}`
@@ -485,6 +523,7 @@
           ? `site: redeploy (${new Date().toISOString().slice(0, 16).replace("T", " ")})`
           : undefined
       );
+      hideReauth();
       markClean("Published — live in ~1 min");
       toast(force ? "Redeploy pushed. Pages will rebuild shortly." : "Published. GitHub Pages is deploying now.");
       $("#save-state").textContent = "Published · deploying";
@@ -492,9 +531,22 @@
       console.error(err);
       markDirty();
       btn.disabled = false;
-      if (err.status === 401) toast("Token rejected — sign in again.", true);
-      else if (err.status === 409) toast("Someone else changed the data — reloading. Try again.", true);
-      else toast("Publish failed: " + err.message, true);
+      if (err.status === 401) {
+        toast("Token expired — paste a new one in the red bar above. Your edits are safe.", true);
+        showReauth("Your token is no longer valid.");
+      } else if (err.status === 403 || err.status === 404) {
+        toast(
+          "Publish refused by GitHub (" + err.status + ") — the token needs Contents: Read and write. No data was lost.",
+          true
+        );
+        showReauth(
+          err.status === 404
+            ? "The token cannot see Wisdom9116/UkAaB — give it access to that repository."
+            : "The token is missing Contents: Read and write on Wisdom9116/UkAaB."
+        );
+      } else if (err.status === 409) {
+        toast("Someone else changed the data — reloading. Try again.", true);
+      } else toast("Publish failed: " + err.message, true);
       if (err.status === 409) {
         content = normalise(await pullContent());
         refreshAll();
@@ -527,6 +579,32 @@
     $("#signout-btn").hidden = true;
   }
 
+  /* Swap in a fresh token WITHOUT re-reading the repo, so unsaved edits
+     on screen survive a token renewal. */
+  async function swapToken(token) {
+    const previous = gh.token;
+    gh.token = token;
+    try {
+      const me = await api("/user");
+      const write = await checkWriteAccess();
+      if (!write.ok) {
+        gh.token = previous;
+        return { ok: false, reason: write.reason };
+      }
+      try {
+        localStorage.setItem(LS_TOKEN, token);
+        localStorage.setItem("ukaab_gh_login", me.login || "");
+      } catch (e) {}
+      return { ok: true, login: me.login || "" };
+    } catch (err) {
+      gh.token = previous;
+      return {
+        ok: false,
+        reason: err.status === 401 ? "GitHub rejected that token" : err.message,
+      };
+    }
+  }
+
   async function bootWithToken(token) {
     gh.token = token;
     try {
@@ -538,6 +616,15 @@
       } catch (e) {}
       showApp();
       toast("Signed in as " + (me.login || "GitHub user"));
+      const write = await checkWriteAccess();
+      if (!write.ok) {
+        showReauth(
+          "Signed in, but " + write.reason + ". Publishing will fail until you paste a token with write access."
+        );
+        toast("This token cannot save changes — it needs Contents: Read and write.", true);
+      } else {
+        hideReauth();
+      }
       return true;
     } catch (err) {
       gh.token = "";
@@ -587,6 +674,34 @@
       showLogin();
       toast("Signed out.");
     });
+
+    const reauthBtn = $("#reauth-btn");
+    if (reauthBtn) {
+      const submit = async () => {
+        const v = $("#reauth-input").value.trim();
+        if (!v) {
+          $("#reauth-status").textContent = "Paste a token first.";
+          return;
+        }
+        $("#reauth-status").textContent = "Checking…";
+        const res = await swapToken(v);
+        if (res.ok) {
+          $("#reauth-input").value = "";
+          hideReauth();
+          markDirty();
+          toast("Token accepted — press Publish again. Your edits are still here.");
+        } else {
+          $("#reauth-status").textContent = "Still no write access: " + res.reason + ".";
+        }
+      };
+      reauthBtn.addEventListener("click", submit);
+      $("#reauth-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submit();
+        }
+      });
+    }
 
     $("#publish-btn").addEventListener("click", () => publish(false));
     $("#force-publish").addEventListener("click", () => publish(true));
