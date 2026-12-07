@@ -28,6 +28,11 @@ The panel publishes by committing to GitHub, so it needs permission once:
 The token is stored only in that browser (`localStorage`). Press **Sign out** on a
 shared device to remove it.
 
+**If **Publish** ever says “Resource not accessible by personal access token”**, the
+token went read-only or expired. Nothing is lost — the panel shows a red bar with the
+one-tap fix, and the full walkthrough is at
+<https://wisdom9116.github.io/UkAaB/ADMIN-TOKEN.html>.
+
 ### Daily use
 
 | What you want to do | Where |
@@ -188,6 +193,15 @@ run
 
 or add a `CNAME` file containing just the domain. Finish with
 **Settings → Pages → Enforce HTTPS**.
+
+## 🧰 UkAaB Hub (separate app, same repo)
+
+`ukaab-hub/` is a second, unrelated product: a Ghana-focused marketplace connecting
+physical-task workers with clients, with an owner backend and email-verified signup.
+
+- Static page: <https://wisdom9116.github.io/UkAaB/ukaab-hub/>
+- Serverless app: <https://ukaab-hub.vercel.app/> (Supabase Postgres + edge function)
+- Status, wiring and the one owner step (admin password hash): [`ukaab-hub/README-HANDOFF.md`](ukaab-hub/README-HANDOFF.md)
 
 ## Responsible gambling
 
