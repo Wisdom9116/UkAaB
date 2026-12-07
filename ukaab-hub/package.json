@@ -4,7 +4,8 @@
   "description": "UkAaB Hub - Physical Task Workers & Clients Platform with Supabase Auth, Postgres RLS, Anti-Robot Verification and Admin Backend",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test test/api.test.js"
   },
   "engines": {
     "node": ">=20.0.0"
