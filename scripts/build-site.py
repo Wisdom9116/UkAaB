@@ -30,6 +30,7 @@ STATIC_URLS = [
     ("ukaab-tips.html", "0.8", "weekly"),
     ("leaderboard.html", "0.7", "weekly"),
     ("about.html", "0.6", "monthly"),
+    ("bio.html", "0.7", "monthly"),
     ("links.html", "0.5", "monthly"),
     ("privacy.html", "0.3", "yearly"),
 ]
@@ -127,7 +128,7 @@ def build_zip():
     target = os.path.join(ROOT, "ukaab-site.zip")
     items = [
         "index.html", "tips.html", "results.html", "leaderboard.html",
-        "about.html", "privacy.html", "ukaab-tips.html", "404.html",
+        "about.html", "bio.html", "privacy.html", "ukaab-tips.html", "404.html",
         "robots.txt", "sitemap.xml", ".htaccess", "manifest.webmanifest",
         "sw.js", "assets", "data", "tips", "admin", ".well-known", "downloads",
     ]
