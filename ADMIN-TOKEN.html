@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fix admin publishing — UkAaB</title>
+  <meta name="description" content="How to fix 'Resource not accessible by personal access token' in the UkAaB admin panel." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#04070c" />
+  <link rel="canonical" href="https://wisdom9116.github.io/UkAaB/ADMIN-TOKEN.html" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(90% 55% at 50% 0%, #0b2418 0%, #04070c 60%);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      color: #eaf2f8;
+      padding: 34px 18px 70px;
+      line-height: 1.6;
+    }
+    main { max-width: 640px; margin: 0 auto; }
+    .logo {
+      width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center;
+      font-size: 28px; background: linear-gradient(160deg, #12321f, #06110b);
+      border: 1px solid rgba(61, 220, 132, .35); margin-bottom: 16px;
+    }
+    h1 { font-family: Sora, sans-serif; font-size: 25px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -.02em; }
+    .lede { color: #9fb3c4; font-size: 14.5px; margin: 0 0 22px; }
+    h2 { font-family: Sora, sans-serif; font-size: 16px; margin: 30px 0 10px; color: #8ef5bd; }
+    p, li { font-size: 14.5px; }
+    a { color: #8ef5bd; }
+    code {
+      background: rgba(255, 255, 255, .08); border-radius: 5px; padding: 1px 6px;
+      font-size: 12.5px; word-break: break-word;
+    }
+    ol { padding-left: 20px; }
+    ol li { margin-bottom: 9px; }
+    .error {
+      background: #2a1216; border: 1px solid rgba(253, 164, 175, .35);
+      border-radius: 12px; padding: 13px 15px; font-size: 13.5px; color: #ffd7dc;
+    }
+    .note {
+      background: rgba(61, 220, 132, .08); border-left: 3px solid #3ddc84;
+      border-radius: 8px; padding: 12px 15px; font-size: 13.5px; color: #cfe6d8;
+    }
+    .btn {
+      display: inline-block; background: #3ddc84; color: #04150c;
+      font-weight: 800; font-size: 14.5px; text-decoration: none;
+      border-radius: 11px; padding: 11px 18px; margin: 6px 8px 6px 0;
+    }
+    .btn.ghost { background: transparent; color: #8ef5bd; border: 1px solid rgba(61, 220, 132, .45); }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #16232e; vertical-align: top; }
+    th { color: #9fb3c4; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+    footer { margin-top: 34px; font-size: 12.5px; color: #6f8598; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true">⚽</div>
+  <h1>Fixing “Publish failed: Resource not accessible by personal access token”</h1>
+  <p class="lede">
+    GitHub accepted your token for reading but refused the write. Nothing is lost —
+    your unsaved edits stay on screen and the site keeps the last published version.
+  </p>
+
+  <div class="error">
+    Publish failed: Resource not accessible by personal access token
+  </div>
+
+  <h2>What it means</h2>
+  <table>
+    <thead><tr><th>Cause</th><th>What you saw</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Token is read-only</td><td>Sign-in works, Publish fails</td><td>Set <strong>Contents: Read and write</strong></td></tr>
+      <tr><td>Token expired</td><td>Worked before, fails now</td><td>Make a new token</td></tr>
+      <tr><td>Token not scoped to this repo</td><td>Sign-in or Publish fails</td><td>Add <code>Wisdom9116/UkAaB</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>The fix — about a minute</h2>
+  <ol>
+    <li>Open <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">your fine-grained tokens</a>.
+      If the old token is listed, tap it and go to step 4.</li>
+    <li>Or make a new one: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">New fine-grained token</a>.</li>
+    <li><strong>Repository access</strong> → <em>Only select repositories</em> → <code>Wisdom9116/UkAaB</code>.</li>
+    <li><strong>Permissions</strong> → <em>Repository permissions</em> → <strong>Contents</strong> →
+      <strong>Read and write</strong>. That is the only permission the panel needs.</li>
+    <li>Editing an old token? Press <strong>Save</strong>. New token? Set an expiry (90 days is fine) and press
+      <strong>Generate token</strong>.</li>
+    <li>Copy it (<code>github_pat_…</code>) and paste it into the red bar in the admin panel, then press
+      <strong>Sign in again</strong>. Your edits stay put — press <strong>Publish changes</strong> once the bar disappears.</li>
+  </ol>
+
+  <p>
+    <a class="btn" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token ↗</a>
+    <a class="btn ghost" href="admin/">Back to the admin panel</a>
+  </p>
+
+  <h2>What the panel does for you now</h2>
+  <ul>
+    <li><strong>At sign-in</strong> it checks whether the token can write, so a read-only token is flagged straight away instead of at the next publish.</li>
+    <li><strong>On a refused publish</strong> it shows a red bar with the exact fix and a link to the token page, and says plainly that no data was lost.</li>
+    <li><strong>Re-authenticating</strong> swaps the token in place — the page is not reloaded, so tips you typed but have not published are still in the form.</li>
+    <li>If the new token is also bad, the old one stays active so you can retry.</li>
+  </ul>
+
+  <h2>If it still fails</h2>
+  <ul>
+    <li>The repository in the token must be exactly <code>Wisdom9116/UkAaB</code>.</li>
+    <li>An organisation can leave a token <em>pending approval</em>; it shows as “Pending” on the token page until an owner approves it.</li>
+    <li>A classic token works too, if it carries the <code>repo</code> scope.</li>
+    <li>Last resort: send a message in the Arena chat and the change can be committed for you.</li>
+  </ul>
+
+  <p class="note">
+    Keep this page private: it is the only admin documentation and it is marked <code>noindex</code>.
+  </p>
+
+  <footer>UkAaB · <a href="./">main site</a> · <a href="links.html">all links</a></footer>
+</main>
+</body>
+</html>
