@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UkAaB Hub — Physical Task Workers &amp; Clients Marketplace | Helpline +233 20 209 3415</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-light: #ccfbf1;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --radius: 14px;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 88px;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font: inherit; }
+
+    /* Top Helpline Bar */
+    .helpline-bar {
+      background: linear-gradient(90deg, #0f172a, #1e293b);
+      color: #fff;
+      padding: 8px 20px;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .helpline-bar .hl-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 500;
+    }
+    .helpline-badge {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .helpline-bar .hl-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .helpline-phone {
+      background: rgba(255,255,255,0.12);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      color: #fde68a;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(253, 230, 138, 0.35);
+    }
+    .helpline-phone:hover { background: rgba(255,255,255,0.2); }
+
+    /* Navbar */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .nav-container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), #0d9488);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.25rem;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.3);
+    }
+    .brand-text h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+    .brand-text h1 span { color: var(--primary); }
+    .brand-text p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.92rem;
+      padding: 9px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tab-btn:hover { background: #f1f5f9; color: var(--text); }
+    .tab-btn.active {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+    .tab-btn.cta-signup {
+      background: var(--primary);
+      color: #fff;
+    }
+    .tab-btn.cta-signup:hover { background: var(--primary-dark); color: #fff; }
+    .tab-btn.admin-tab {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+    .tab-btn.admin-tab.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #134e4a 60%, #0f766e 100%);
+      color: #fff;
+      padding: 48px 20px;
+    }
+    .hero-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 32px;
+      align-items: center;
+    }
+    @media (max-width: 900px) {
+      .hero-inner { grid-template-columns: 1fr; }
+    }
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #99f6e4;
+    }
+    .hero h2 {
+      font-size: clamp(1.9rem, 3.5vw, 2.85rem);
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 14px;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      font-size: 1.06rem;
+      color: #cbd5e1;
+      max-width: 620px;
+      margin-bottom: 24px;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      border: none;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-dark); color: #fff; }
+    .btn-teal {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-teal:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-outline {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.28);
+    }
+    .btn-outline:hover:not(:disabled) { background: rgba(255,255,255,0.2); }
+    .btn-sm { padding: 7px 13px; font-size: 0.83rem; border-radius: 8px; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+    .btn-subtle { background: #e2e8f0; color: #1e293b; }
+    .btn-subtle:hover:not(:disabled) { background: #cbd5e1; }
+
+    .hero-card {
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-box {
+      background: rgba(15, 23, 42, 0.45);
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .stat-num {
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #5eead4;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+    .helpline-card-box {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Main Layout */
+    main {
+      max-width: 1240px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .section-title h3 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .section-title p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      background: var(--surface);
+      padding: 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr auto;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 820px) {
+      .filter-bar { grid-template-columns: 1fr; }
+    }
+    .input, select, textarea {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      font-size: 0.94rem;
+      transition: border-color 0.15s;
+    }
+    .input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+
+    /* Cards Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px -5px rgba(15, 23, 42, 0.12);
+    }
+    .person-top {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .person-meta h4 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .badge-verified { background: #dcfce7; color: #15803d; }
+    .badge-worker { background: #ccfbf1; color: #0f766e; }
+    .badge-client { background: #e0e7ff; color: #3730a3; }
+    .badge-avail { background: #fef3c7; color: #b45309; }
+    .person-task {
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 0.9rem;
+      margin-top: 2px;
+    }
+    .person-loc {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .skills-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .skill-tag {
+      background: #f1f5f9;
+      color: #334155;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .card-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rate-tag {
+      font-weight: 800;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    /* Forms & Panels */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #1e293b;
+    }
+    .role-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .role-card {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.16s ease;
+    }
+    .role-card.selected {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .role-card h5 { font-size: 1rem; font-weight: 800; margin-bottom: 4px; }
+    .role-card p { font-size: 0.8rem; color: var(--muted); }
+
+    /* Anti-Robot Shield Box */
+    .shield-box {
+      background: #f0fdf4;
+      border: 2px solid #86efac;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+    }
+    .shield-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .shield-title {
+      font-weight: 800;
+      color: #166534;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .captcha-display {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .captcha-question {
+      background: #0f172a;
+      color: #5eead4;
+      font-family: "Courier New", monospace;
+      font-weight: 800;
+      font-size: 1.08rem;
+      padding: 10px 18px;
+      border-radius: 10px;
+      letter-spacing: 0.5px;
+      user-select: none;
+      border: 2px dashed #14b8a6;
+    }
+    .human-check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #fff;
+      border-radius: 8px;
+      border: 1px solid #bbf7d0;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .human-check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    /* Honeypot hidden from humans */
+    .hp-trap {
+      position: absolute !important;
+      left: -9999px !important;
+      width: 1px !important;
+      height: 1px !important;
+      overflow: hidden !important;
+      opacity: 0 !important;
+    }
+
+    /* Alerts */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .alert-info { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+
+    /* Admin Table */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tr:hover td { background: #f8fafc; }
+
+    /* Floating Helpline Widget */
+    .floating-helpline {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 50;
+      background: linear-gradient(135deg, #0f172a, #0f766e);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 999px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 2px solid var(--accent);
+    }
+    .floating-helpline .fh-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #fde68a;
+      font-weight: 700;
+      display: block;
+    }
+    .floating-helpline .fh-num {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Helpline Bar -->
+  <div class="helpline-bar">
+    <div class="hl-left">
+      <span class="helpline-badge">24/7 Helpline</span>
+      <span>Need help hiring a worker or registering for physical tasks on <strong>UkAaB Hub</strong>?</span>
+    </div>
+    <div class="hl-right">
+      <a href="tel:+233202093415" class="helpline-phone" title="Call UkAaB Hub Helpline">
+        📞 +233 20 209 3415
+      </a>
+      <a href="https://wa.me/233202093415" target="_blank" rel="noopener" class="helpline-phone" style="color:#86efac;border-color:rgba(134,239,172,0.4);">
+        💬 WhatsApp Support
+      </a>
+    </div>
+  </div>
+
+  <!-- Header Navigation -->
+  <header>
+    <div class="nav-container">
+      <div class="brand" onclick="switchTab('directory')">
+        <div class="brand-logo">UH</div>
+        <div class="brand-text">
+          <h1>UkAaB <span>Hub</span></h1>
+          <p>Physical Task Workers &amp; Clients Platform</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="tab-btn active" data-tab="directory" onclick="switchTab('directory')">
+          👷 Workers &amp; Clients
+        </button>
+        <button class="tab-btn" data-tab="jobs" onclick="switchTab('jobs')">
+          📋 Physical Task Board
+        </button>
+        <button class="tab-btn cta-signup" data-tab="signup" onclick="switchTab('signup')">
+          ✍️ Sign Up (Human Verified)
+        </button>
+        <button class="tab-btn" data-tab="login" id="navLoginBtn" onclick="switchTab('login')">
+          🔐 Member Login
+        </button>
+        <button class="tab-btn admin-tab" data-tab="admin" onclick="switchTab('admin')">
+          ⚙️ Backend Input (Admin)
+        </button>
+        <button class="tab-btn" data-tab="helpline" onclick="switchTab('helpline')">
+          📞 Helpline
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div>
+        <div class="hero-pill">
+          🛡️ Anti-Robot Protected • Email-Verified Physical Task Marketplace
+        </div>
+        <h2>Connect Trusted Physical Task Workers &amp; Clients at UkAaB Hub</h2>
+        <p>
+          Sign up as a <strong>Worker</strong> (cleaning, moving, construction labour, gardening, loading, delivery, repairs) or as a <strong>Client</strong> hiring reliable hands — or use the <strong>Admin Backend</strong> to directly input verified workers &amp; clients.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" onclick="openSignupWithRole('worker')">
+            👷 Join as a Worker
+          </button>
+          <button class="btn btn-teal" onclick="openSignupWithRole('client')">
+            🤝 Sign Up as a Client
+          </button>
+          <button class="btn btn-outline" onclick="switchTab('admin')">
+            ⚙️ Open Admin Backend Input
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-num" id="statWorkers">0</div>
+            <div class="stat-label">Verified Physical Workers</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="statClients">0</div>
+            <div class="stat-label">Verified Clients</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="statJobs">0</div>
+            <div class="stat-label">Open Physical Tasks</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num">100%</div>
+            <div class="stat-label">Anti-Bot Verified</div>
+          </div>
+        </div>
+        <div class="helpline-card-box">
+          <div>
+            <div style="font-size:0.76rem;color:#fde68a;font-weight:700;text-transform:uppercase;">Direct Helpline Support</div>
+            <div style="font-size:1.15rem;font-weight:800;color:#fff;">+233 20 209 3415</div>
+          </div>
+          <a href="tel:+233202093415" class="btn btn-primary btn-sm">Call Now</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main>
+    <div id="globalAlert" class="alert"></div>
+
+    <!-- 1. DIRECTORY SECTION -->
+    <section id="sec-directory" class="section active">
+      <div class="section-header">
+        <div class="section-title">
+          <h3>Verified Physical Task Workers &amp; Clients Directory</h3>
+          <p>Browse verified workers and clients on UkAaB Hub. Sign in as a verified member to view direct phone numbers, or call the helpline (+233 20 209 3415) for assistance.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-teal btn-sm" onclick="setRoleFilter('all')" id="filterRoleAll">All People</button>
+          <button class="btn btn-subtle btn-sm" onclick="setRoleFilter('worker')" id="filterRoleWorker">Workers Only</button>
+          <button class="btn btn-subtle btn-sm" onclick="setRoleFilter('client')" id="filterRoleClient">Clients Only</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="searchQuery" class="input" placeholder="Search by name, physical task, or skill (e.g. moving, cleaning, mason)..." oninput="renderDirectory()" />
+        <select id="searchTask" onchange="renderDirectory()">
+          <option value="">All Physical Task Categories</option>
+          <option value="Cleaning">Cleaning &amp; Housekeeping</option>
+          <option value="Moving">Moving &amp; Loading</option>
+          <option value="Construction">Construction Help &amp; Masonry</option>
+          <option value="Gardening">Gardening &amp; Compound Work</option>
+          <option value="Delivery">Delivery &amp; Errands</option>
+          <option value="Warehouse">Warehouse &amp; Offloading</option>
+          <option value="Carpentry">Carpentry, Plumbing &amp; Repairs</option>
+        </select>
+        <input type="text" id="searchLocation" class="input" placeholder="Filter by location (e.g. Accra, Tema, Madina)..." oninput="renderDirectory()" />
+        <button class="btn btn-teal" onclick="resetDirectoryFilters()">Reset</button>
+      </div>
+
+      <div id="directoryGrid" class="cards-grid"></div>
+    </section>
+
+    <!-- 2. JOBS / PHYSICAL TASKS BOARD -->
+    <section id="sec-jobs" class="section">
+      <div class="section-header">
+        <div class="section-title">
+          <h3>Open Physical Tasks &amp; Job Requests</h3>
+          <p>Physical tasks posted through UkAaB Hub. Call our helpline (+233 20 209 3415) to claim or coordinate a task.</p>
+        </div>
+        <button class="btn btn-teal" onclick="switchTab('admin')">+ Post a Physical Task (Admin)</button>
+      </div>
+
+      <div id="jobsGrid" class="cards-grid"></div>
+    </section>
+
+    <!-- 3. SIGN UP (WORKER OR CLIENT) WITH ANTI-ROBOT + EMAIL VERIFICATION -->
+    <section id="sec-signup" class="section">
+      <div class="two-col">
+        <div class="panel">
+          <h3 style="font-size:1.45rem;font-weight:800;margin-bottom:6px;">Sign Up on UkAaB Hub</h3>
+          <p style="color:var(--muted);font-size:0.92rem;margin-bottom:18px;">
+            Choose whether you are registering as a <strong>Physical Task Worker</strong> or a <strong>Client</strong>. Protected by server-side anti-robot verification and email confirmation.
+          </p>
+
+          <div id="signupAlert" class="alert"></div>
+
+          <div class="role-selector">
+            <div class="role-card selected" id="roleCardWorker" onclick="selectSignupRole('worker')">
+              <h5>👷 I am a Worker</h5>
+              <p>I perform physical tasks (cleaning, moving, labour, errands, etc.)</p>
+            </div>
+            <div class="role-card" id="roleCardClient" onclick="selectSignupRole('client')">
+              <h5>🤝 I am a Client</h5>
+              <p>I want to hire verified people for physical tasks</p>
+            </div>
+          </div>
+
+          <form id="signupForm" onsubmit="submitSignup(event)" autocomplete="off">
+            <input type="hidden" id="suRole" value="worker" />
+            <input type="hidden" id="suCaptchaId" value="" />
+
+            <!-- Honeypot field to catch bots -->
+            <div class="hp-trap" aria-hidden="true">
+              <label for="suWebsite">Leave this field blank if you are human</label>
+              <input type="text" id="suWebsite" name="website" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Full Name / Company Name *</label>
+                <input type="text" id="suName" class="input" placeholder="e.g. Kofi Mensah" required minlength="2" maxlength="100" />
+              </div>
+              <div class="form-group">
+                <label>Phone Number *</label>
+                <input type="tel" id="suPhone" class="input" placeholder="e.g. +233 24 000 0000" required maxlength="25" />
+              </div>
+              <div class="form-group">
+                <label>Email Address *</label>
+                <input type="email" id="suEmail" class="input" placeholder="you@example.com" required maxlength="160" />
+              </div>
+              <div class="form-group">
+                <label>Location / Area *</label>
+                <input type="text" id="suLocation" class="input" placeholder="e.g. East Legon, Accra" required minlength="2" maxlength="100" />
+              </div>
+              <div class="form-group">
+                <label id="suTaskLabel">Primary Physical Task *</label>
+                <select id="suTask">
+                  <option value="Cleaning &amp; Housekeeping">Cleaning &amp; Housekeeping</option>
+                  <option value="Moving &amp; Loading">Moving &amp; Loading</option>
+                  <option value="Construction Help &amp; Masonry">Construction Help &amp; Masonry</option>
+                  <option value="Gardening &amp; Compound Work">Gardening &amp; Compound Work</option>
+                  <option value="Delivery &amp; Errands">Delivery &amp; Errands</option>
+                  <option value="Warehouse &amp; Offloading">Warehouse &amp; Offloading</option>
+                  <option value="Carpentry, Plumbing &amp; Repairs">Carpentry, Plumbing &amp; Repairs</option>
+                  <option value="General Physical Task">General Physical Task</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label id="suRateLabel">Daily / Task Rate (Optional)</label>
+                <input type="text" id="suRate" class="input" placeholder="e.g. GH₵ 100 / day" maxlength="60" />
+              </div>
+              <div class="form-group full">
+                <label id="suSkillsLabel">Specific Physical Skills / Tasks Needed (comma separated)</label>
+                <input type="text" id="suSkills" class="input" placeholder="e.g. Lifting heavy boxes, compound weeding, truck loading" maxlength="250" />
+              </div>
+              <div class="form-group full">
+                <label>Short Bio or Task Details</label>
+                <textarea id="suBio" rows="2" class="input" placeholder="Tell clients or workers about your experience or what physical task you need done..." maxlength="500"></textarea>
+              </div>
+              <div class="form-group full">
+                <label>Create Password (at least 8 characters) *</label>
+                <input type="password" id="suPassword" class="input" placeholder="••••••••" minlength="8" maxlength="128" required />
+              </div>
+            </div>
+
+            <!-- Anti-Robot Verification Box -->
+            <div class="shield-box">
+              <div class="shield-header">
+                <div class="shield-title">
+                  🛡️ UkAaB Hub Anti-Robot Human Verification
+                </div>
+                <button type="button" id="refreshCaptchaBtn" class="btn btn-sm" style="background:#dcfce7;color:#166534;" onclick="loadCaptcha()">
+                  🔄 New Challenge
+                </button>
+              </div>
+              <p style="font-size:0.83rem;color:#166534;">
+                To stop automated scripts from registering fake accounts, complete the server-verified human check below:
+              </p>
+
+              <div id="challengeWidgetWrap" class="captcha-display">
+                <div class="captcha-question" id="captchaQuestionText">Loading challenge...</div>
+                <input type="number" id="suCaptchaAnswer" class="input" style="max-width:150px;font-weight:700;" placeholder="Answer *" />
+              </div>
+              <div id="turnstileWidgetWrap" style="margin-top:10px;display:none;"></div>
+
+              <label class="human-check-row">
+                <input type="checkbox" id="suHumanConfirm" required />
+                <span>I confirm I am a real human — not an automated robot or script.</span>
+              </label>
+            </div>
+
+            <button type="submit" id="signupSubmitBtn" class="btn btn-teal" style="width:100%;font-size:1rem;padding:14px;">
+              ✅ Verify Human &amp; Create UkAaB Hub Account
+            </button>
+          </form>
+
+          <!-- Email Confirmation Notice (Real out-of-band email verification) -->
+          <div id="emailConfirmNotice" style="display:none;margin-top:22px;padding:20px;background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;">
+            <h4 style="font-size:1.1rem;font-weight:800;color:#1e3a8a;margin-bottom:6px;">📧 Check Your Email to Activate Your Profile</h4>
+            <p id="emailConfirmText" style="font-size:0.9rem;color:#1e40af;margin-bottom:12px;"></p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-teal btn-sm" onclick="resendVerificationEmail()">Resend Verification Link</button>
+              <button type="button" class="btn btn-subtle btn-sm" onclick="switchTab('login')">Go to Member Login</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side Info Panel -->
+        <div class="panel">
+          <h4 style="font-size:1.15rem;font-weight:800;margin-bottom:12px;">How Anti-Robot Verification Works</h4>
+          <ul style="list-style:none;display:grid;gap:12px;font-size:0.9rem;color:var(--muted);">
+            <li>✅ <strong>1. Single-Use Server Challenge:</strong> Every sign-up uses a fresh server-stored challenge (or Turnstile) that expires and cannot be replayed.</li>
+            <li>✅ <strong>2. Invisible Bot Honeypot Trap:</strong> Automated scripts that auto-fill hidden fields are blocked immediately.</li>
+            <li>✅ <strong>3. Timing &amp; Rate Protection:</strong> Instant bot submissions and IP flood attempts are rejected server-side.</li>
+            <li>✅ <strong>4. Real Email Verification:</strong> New accounts stay hidden and cannot sign in until the owner confirms their real email link.</li>
+          </ul>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+
+          <h4 style="font-size:1.05rem;font-weight:800;margin-bottom:8px;">Need Help Signing Up?</h4>
+          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:12px;">
+            Call or WhatsApp the UkAaB Hub Helpline and our team can assist or register you in person:
+          </p>
+          <a href="tel:+233202093415" class="btn btn-primary" style="width:100%;">
+            📞 Call Helpline: +233 20 209 3415
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. MEMBER LOGIN & DASHBOARD -->
+    <section id="sec-login" class="section">
+      <div class="two-col">
+        <div class="panel" id="memberLoginPanel">
+          <h3 style="font-size:1.4rem;font-weight:800;margin-bottom:6px;">Member Login (Worker / Client)</h3>
+          <p style="color:var(--muted);font-size:0.9rem;margin-bottom:18px;">Log in with your email-verified UkAaB Hub account to view direct contact numbers and manage your status.</p>
+          <div id="loginAlert" class="alert"></div>
+          <form onsubmit="submitMemberLogin(event)">
+            <div class="form-group">
+              <label>Email Address</label>
+              <input type="email" id="loginEmail" class="input" placeholder="you@example.com" required />
+            </div>
+            <div class="form-group">
+              <label>Password</label>
+              <input type="password" id="loginPassword" class="input" placeholder="••••••••" required />
+            </div>
+            <button type="submit" class="btn btn-teal" style="width:100%;">Log In to My Account</button>
+          </form>
+        </div>
+
+        <div class="panel" id="memberProfilePanel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <h3 style="font-size:1.35rem;font-weight:800;">My UkAaB Hub Profile</h3>
+            <button class="btn btn-danger btn-sm" onclick="logoutMember()">Log Out</button>
+          </div>
+          <div id="memberProfileContent"></div>
+        </div>
+
+        <div class="panel">
+          <h4 style="font-size:1.15rem;font-weight:800;margin-bottom:8px;">Looking for the Owner Backend Input?</h4>
+          <p style="font-size:0.9rem;color:var(--muted);margin-bottom:14px;">
+            If you are the site owner and want to manually input Workers or Clients who perform physical tasks, open the <strong>Backend Input (Admin)</strong> console.
+          </p>
+          <button class="btn btn-primary" onclick="switchTab('admin')">⚙️ Go to Admin Backend Input</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ADMIN BACKEND (INPUT WORKERS & CLIENTS + MANAGE) -->
+    <section id="sec-admin" class="section">
+      <!-- Admin Login Box (No hardcoded or pre-filled credentials) -->
+      <div id="adminLoginBox" class="panel" style="max-width:520px;margin:0 auto;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+          <span class="badge badge-avail" style="font-size:0.85rem;">OWNER BACKEND</span>
+          <h3 style="font-size:1.4rem;font-weight:800;">UkAaB Hub Admin Console</h3>
+        </div>
+        <p style="color:var(--muted);font-size:0.9rem;margin-bottom:16px;">
+          Sign in with your private owner admin credentials to input Workers or Clients, post physical tasks, and manage records.
+        </p>
+        <div id="adminLoginAlert" class="alert"></div>
+        <form onsubmit="submitAdminLogin(event)" autocomplete="off">
+          <div class="form-group">
+            <label>Admin Username or Email</label>
+            <input type="text" id="admUser" class="input" placeholder="Enter admin username" required />
+          </div>
+          <div class="form-group">
+            <label>Admin Password</label>
+            <input type="password" id="admPass" class="input" placeholder="Enter admin password" required />
+          </div>
+          <button type="submit" class="btn btn-teal" style="width:100%;">Unlock Backend Console</button>
+        </form>
+      </div>
+
+      <!-- Unlocked Admin Dashboard -->
+      <div id="adminDashboard" style="display:none;">
+        <div class="section-header">
+          <div class="section-title">
+            <h3>⚙️ UkAaB Hub — Backend Input &amp; Management Console</h3>
+            <p>Directly input Workers or Clients who perform physical tasks, post jobs, and manage all platform records.</p>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="logoutAdmin()">Lock Admin Session</button>
+        </div>
+
+        <div id="adminActionAlert" class="alert"></div>
+
+        <div class="two-col" style="margin-bottom:28px;">
+          <!-- Form 1: Input Worker or Client -->
+          <div class="panel">
+            <h4 style="font-size:1.2rem;font-weight:800;margin-bottom:4px;color:var(--primary-dark);">
+              ➕ Input a Worker or Client (Physical Tasks)
+            </h4>
+            <p style="font-size:0.85rem;color:var(--muted);margin-bottom:16px;">
+              Add someone who called your helpline (+233 20 209 3415) or registered in person. They appear immediately in the UkAaB Hub directory.
+            </p>
+            <form id="adminAddPersonForm" onsubmit="adminAddPerson(event)">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Role *</label>
+                  <select id="admRole" required>
+                    <option value="worker">👷 Worker (Performs Physical Task)</option>
+                    <option value="client">🤝 Client (Hires for Physical Task)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Full Name / Business Name *</label>
+                  <input type="text" id="admName" class="input" placeholder="e.g. Yaw Asante" required />
+                </div>
+                <div class="form-group">
+                  <label>Phone Number *</label>
+                  <input type="tel" id="admPhone" class="input" placeholder="e.g. +233 24 123 4567" required />
+                </div>
+                <div class="form-group">
+                  <label>Email (Optional)</label>
+                  <input type="email" id="admEmail" class="input" placeholder="optional@example.com" />
+                </div>
+                <div class="form-group">
+                  <label>Location / Town *</label>
+                  <input type="text" id="admLocation" class="input" placeholder="e.g. Spintex, Accra" required />
+                </div>
+                <div class="form-group">
+                  <label>Physical Task Category *</label>
+                  <input type="text" id="admTask" class="input" placeholder="e.g. Moving &amp; Loading, Masonry, Cleaning" required />
+                </div>
+                <div class="form-group full">
+                  <label>Rate / Budget (Optional)</label>
+                  <input type="text" id="admRate" class="input" placeholder="e.g. GH₵ 90 / day" />
+                </div>
+                <div class="form-group full">
+                  <label>Physical Skills / Tasks (comma separated)</label>
+                  <input type="text" id="admSkills" class="input" placeholder="e.g. Block laying, digging, offloading bags, compound cleaning" />
+                </div>
+                <div class="form-group full">
+                  <label>Bio / Notes</label>
+                  <textarea id="admBio" rows="2" class="input" placeholder="Experience, availability, or client requirement details..."></textarea>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-teal" style="width:100%;">
+                💾 Save Person to UkAaB Hub Database
+              </button>
+            </form>
+          </div>
+
+          <!-- Form 2: Post a Physical Task Job -->
+          <div class="panel">
+            <h4 style="font-size:1.2rem;font-weight:800;margin-bottom:4px;color:#92400e;">
+              📋 Post a New Physical Task Job
+            </h4>
+            <p style="font-size:0.85rem;color:var(--muted);margin-bottom:16px;">
+              Add an open physical job opportunity to the Physical Task Board for workers to see.
+            </p>
+            <form id="adminAddJobForm" onsubmit="adminAddJob(event)">
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label>Task Title *</label>
+                  <input type="text" id="admJobTitle" class="input" placeholder="e.g. Need 4 loaders to offload cement bags" required />
+                </div>
+                <div class="form-group">
+                  <label>Task Category *</label>
+                  <select id="admJobCategory">
+                    <option value="Moving &amp; Loading">Moving &amp; Loading</option>
+                    <option value="Cleaning">Cleaning &amp; Housekeeping</option>
+                    <option value="Construction Help">Construction Help</option>
+                    <option value="Gardening">Gardening &amp; Compound Work</option>
+                    <option value="Warehouse Help">Warehouse Help</option>
+                    <option value="Delivery &amp; Errands">Delivery &amp; Errands</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Location *</label>
+                  <input type="text" id="admJobLocation" class="input" placeholder="e.g. Tema Community 1" required />
+                </div>
+                <div class="form-group">
+                  <label>Pay Offered</label>
+                  <input type="text" id="admJobPay" class="input" placeholder="e.g. GH₵ 150 / day" />
+                </div>
+                <div class="form-group">
+                  <label>Client Name</label>
+                  <input type="text" id="admJobClient" class="input" placeholder="e.g. Accra Builders Ltd" />
+                </div>
+                <div class="form-group full">
+                  <label>Task Description</label>
+                  <textarea id="admJobDesc" rows="2" class="input" placeholder="Describe the physical work, start time, and tools provided..."></textarea>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">
+                📌 Publish Physical Task Job
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Admin Table of All Workers & Clients -->
+        <div class="panel" style="margin-bottom:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+            <h4 style="font-size:1.15rem;font-weight:800;">All Registered Workers &amp; Clients (<span id="admCountPeople">0</span>)</h4>
+            <button class="btn btn-subtle btn-sm" onclick="loadAdminData()">🔄 Refresh List</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th>Physical Task</th>
+                  <th>Phone</th>
+                  <th>Location</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminPeopleTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Admin Table of Jobs -->
+        <div class="panel">
+          <h4 style="font-size:1.15rem;font-weight:800;margin-bottom:14px;">Posted Physical Tasks (<span id="admCountJobs">0</span>)</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Category</th>
+                  <th>Location</th>
+                  <th>Pay</th>
+                  <th>Client</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminJobsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. HELPLINE & CONTACT SECTION -->
+    <section id="sec-helpline" class="section">
+      <div class="panel" style="max-width:780px;margin:0 auto;text-align:center;padding:42px 28px;">
+        <span class="badge badge-avail" style="font-size:0.85rem;padding:6px 14px;">OFFICIAL UKAAB HUB HELPLINE</span>
+        <h3 style="font-size:2rem;font-weight:800;margin:14px 0 8px;">Need Immediate Help? Call Us Directly</h3>
+        <p style="color:var(--muted);max-width:560px;margin:0 auto 24px;">
+          Whether you are a <strong>Client</strong> who needs trusted workers for an urgent physical task or a <strong>Worker</strong> looking to get registered and verified on <strong>UkAaB Hub</strong>, reach our helpline right now:
+        </p>
+        <div style="background:#0f172a;color:#fff;padding:24px;border-radius:16px;max-width:460px;margin:0 auto 24px;border:2px solid var(--accent);">
+          <div style="font-size:0.82rem;color:#fde68a;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;">UkAaB Hub Direct Helpline Number</div>
+          <div style="font-size:2rem;font-weight:900;margin:8px 0;color:#5eead4;">+233 20 209 3415</div>
+          <div style="font-size:0.85rem;color:#cbd5e1;">Available for Voice Calls, SMS &amp; WhatsApp across Ghana</div>
+        </div>
+        <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;">
+          <a href="tel:+233202093415" class="btn btn-primary" style="font-size:1.05rem;padding:14px 26px;">
+            📞 Call +233 20 209 3415
+          </a>
+          <a href="https://wa.me/233202093415" target="_blank" rel="noopener" class="btn btn-teal" style="font-size:1.05rem;padding:14px 26px;">
+            💬 Chat on WhatsApp
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Helpline Button -->
+  <a href="tel:+233202093415" class="floating-helpline" title="Call UkAaB Hub Helpline +233 20 209 3415">
+    <span style="font-size:1.4rem;">📞</span>
+    <div>
+      <span class="fh-label">UkAaB Hub Helpline</span>
+      <span class="fh-num">+233 20 209 3415</span>
+    </div>
+  </a>
+
+  <script>
+    let allPeople = [];
+    let allJobs = [];
+    let roleFilter = 'all';
+    let lastSignupEmail = '';
+    let captchaMode = 'challenge';
+    let turnstileWidgetId = null;
+    let turnstileToken = '';
+    let currentMember = null;
+    let isAdminAuthenticated = false;
+
+    async function apiFetch(path, opts = {}) {
+      return fetch(path, {
+        credentials: 'same-origin',
+        ...opts
+      });
+    }
+
+    function showAlert(elId, type, msg) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.className = `alert alert-${type} show`;
+      el.innerHTML = msg;
+    }
+
+    function hideAlert(elId) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.className = 'alert';
+      el.innerHTML = '';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function initials(name) {
+      return String(name || 'U').split(' ').filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'U';
+    }
+
+    // ---------- Navigation ----------
+    function switchTab(tabId) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('sec-' + tabId);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tab') === tabId);
+      });
+
+      if (tabId === 'signup') {
+        loadCaptcha();
+      }
+      if (tabId === 'admin' && isAdminAuthenticated) {
+        loadAdminData();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openSignupWithRole(role) {
+      selectSignupRole(role);
+      switchTab('signup');
+    }
+
+    function selectSignupRole(role) {
+      document.getElementById('suRole').value = role;
+      document.getElementById('roleCardWorker').classList.toggle('selected', role === 'worker');
+      document.getElementById('roleCardClient').classList.toggle('selected', role === 'client');
+      if (role === 'worker') {
+        document.getElementById('suTaskLabel').textContent = 'Primary Physical Task You Perform *';
+        document.getElementById('suRateLabel').textContent = 'Your Daily / Task Rate (e.g. GH₵ 100 / day)';
+        document.getElementById('suSkillsLabel').textContent = 'Your Physical Task Skills (comma separated)';
+      } else {
+        document.getElementById('suTaskLabel').textContent = 'Physical Task You Need Workers For *';
+        document.getElementById('suRateLabel').textContent = 'Estimated Budget / Rate Offered';
+        document.getElementById('suSkillsLabel').textContent = 'Tasks / Help Needed (comma separated)';
+      }
+    }
+
+    // ---------- Public Data ----------
+    async function loadPublicData() {
+      try {
+        const [workersResp, clientsResp, jobsResp] = await Promise.all([
+          apiFetch('/api/workers'),
+          apiFetch('/api/clients'),
+          apiFetch('/api/jobs')
+        ]);
+        if (!workersResp.ok || !clientsResp.ok || !jobsResp.ok) {
+          throw new Error('Server error loading directory');
+        }
+        const [workers, clients, jobs] = await Promise.all([
+          workersResp.json(),
+          clientsResp.json(),
+          jobsResp.json()
+        ]);
+        allPeople = [...workers, ...clients];
+        allJobs = jobs;
+
+        document.getElementById('statWorkers').textContent = workers.length;
+        document.getElementById('statClients').textContent = clients.length;
+        document.getElementById('statJobs').textContent = jobs.length;
+
+        renderDirectory();
+        renderJobs();
+      } catch (err) {
+        showAlert('globalAlert', 'error', 'Unable to load directory data right now. Please refresh or call +233 20 209 3415.');
+      }
+    }
+
+    function setRoleFilter(role) {
+      roleFilter = role;
+      document.getElementById('filterRoleAll').className = role === 'all' ? 'btn btn-teal btn-sm' : 'btn btn-subtle btn-sm';
+      document.getElementById('filterRoleWorker').className = role === 'worker' ? 'btn btn-teal btn-sm' : 'btn btn-subtle btn-sm';
+      document.getElementById('filterRoleClient').className = role === 'client' ? 'btn btn-teal btn-sm' : 'btn btn-subtle btn-sm';
+      renderDirectory();
+    }
+
+    function resetDirectoryFilters() {
+      document.getElementById('searchQuery').value = '';
+      document.getElementById('searchTask').value = '';
+      document.getElementById('searchLocation').value = '';
+      setRoleFilter('all');
+    }
+
+    function renderDirectory() {
+      const q = document.getElementById('searchQuery').value.trim().toLowerCase();
+      const task = document.getElementById('searchTask').value.trim().toLowerCase();
+      const loc = document.getElementById('searchLocation').value.trim().toLowerCase();
+
+      const filtered = allPeople.filter(p => {
+        if (roleFilter !== 'all' && p.role !== roleFilter) return false;
+        const hay = `${p.name} ${p.task} ${(p.skills || []).join(' ')} ${p.bio || ''}`.toLowerCase();
+        if (q && !hay.includes(q)) return false;
+        if (task && !String(p.task || '').toLowerCase().includes(task)) return false;
+        if (loc && !String(p.location || '').toLowerCase().includes(loc)) return false;
+        return true;
+      });
+
+      const grid = document.getElementById('directoryGrid');
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);">
+            No verified workers or clients match your search yet. Sign up as a verified member or call the UkAaB Hub Helpline (+233 20 209 3415).
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(u => `
+        <div class="card">
+          <div>
+            <div class="person-top">
+              <div class="avatar" style="background:${escapeHtml(u.avatarColor || '#0f766e')}">${escapeHtml(initials(u.name))}</div>
+              <div class="person-meta">
+                <h4>
+                  ${escapeHtml(u.name)}
+                  <span class="badge ${u.role === 'worker' ? 'badge-worker' : 'badge-client'}">${u.role === 'worker' ? '👷 Worker' : '🤝 Client'}</span>
+                  ${u.verified ? '<span class="badge badge-verified">✓ Verified</span>' : ''}
+                </h4>
+                <div class="person-task">${escapeHtml(u.task || 'Physical Task')}</div>
+                <div class="person-loc">📍 ${escapeHtml(u.location || 'Ghana')}</div>
+              </div>
+            </div>
+            <p style="font-size:0.88rem;color:var(--muted);margin:12px 0;">
+              ${escapeHtml(u.bio || 'Available for reliable physical tasks through UkAaB Hub.')}
+            </p>
+            <div class="skills-wrap">
+              ${(u.skills || []).map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}
+            </div>
+          </div>
+          <div class="card-footer">
+            <div class="rate-tag">${escapeHtml(u.rate || (u.role === 'worker' ? 'Rate Negotiable' : 'Hiring Now'))}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${u.phone
+                ? `<a href="tel:${escapeHtml(u.phone)}" class="btn btn-teal btn-sm">📞 Call ${escapeHtml(u.phone)}</a>`
+                : `<button type="button" class="btn btn-subtle btn-sm" onclick="switchTab('login')" title="Sign in as a verified member to view direct phone numbers">🔒 Member Login for Phone</button>
+                   <a href="tel:+233202093415" class="btn btn-primary btn-sm">📞 Helpline</a>`
+              }
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderJobs() {
+      const grid = document.getElementById('jobsGrid');
+      if (!allJobs.length) {
+        grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);">No open physical tasks posted yet. Check back soon or call +233 20 209 3415 to post a task.</div>`;
+        return;
+      }
+      grid.innerHTML = allJobs.map(j => `
+        <div class="card">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <span class="badge badge-worker">${escapeHtml(j.category)}</span>
+              <span class="badge badge-verified">${escapeHtml(j.status || 'Open')}</span>
+            </div>
+            <h4 style="font-size:1.12rem;font-weight:800;margin-bottom:4px;">${escapeHtml(j.title)}</h4>
+            <div style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">
+              📍 ${escapeHtml(j.location)} &nbsp;•&nbsp; 🤝 Posted by <strong>${escapeHtml(j.client || 'Client')}</strong>
+            </div>
+            <p style="font-size:0.9rem;color:var(--text);">${escapeHtml(j.description)}</p>
+          </div>
+          <div class="card-footer">
+            <div class="rate-tag" style="color:var(--primary-dark);">💰 ${escapeHtml(j.pay || 'Negotiable')}</div>
+            <a href="tel:+233202093415" class="btn btn-primary btn-sm">📞 Claim via Helpline</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------- Anti-Bot Captcha & Turnstile ----------
+    function ensureTurnstileScript(siteKey) {
+      const wrap = document.getElementById('turnstileWidgetWrap');
+      wrap.style.display = 'block';
+      document.getElementById('challengeWidgetWrap').style.display = 'none';
+      document.getElementById('suCaptchaAnswer').required = false;
+
+      const renderWidget = () => {
+        if (!window.turnstile) return;
+        if (turnstileWidgetId !== null) {
+          window.turnstile.reset(turnstileWidgetId);
+          return;
+        }
+        turnstileWidgetId = window.turnstile.render('#turnstileWidgetWrap', {
+          sitekey: siteKey,
+          callback: (token) => { turnstileToken = token; },
+          'expired-callback': () => { turnstileToken = ''; }
+        });
+      };
+
+      if (window.turnstile) {
+        renderWidget();
+        return;
+      }
+      if (!document.getElementById('cfTurnstileScript')) {
+        const s = document.createElement('script');
+        s.id = 'cfTurnstileScript';
+        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        s.async = true;
+        s.defer = true;
+        s.onload = renderWidget;
+        document.head.appendChild(s);
+      }
+    }
+
+    async function loadCaptcha() {
+      try {
+        const resp = await apiFetch('/api/captcha');
+        const res = await resp.json();
+        if (!resp.ok) {
+          document.getElementById('captchaQuestionText').textContent = res.error || 'Challenge unavailable';
+          return;
+        }
+        captchaMode = res.mode || 'challenge';
+        if (captchaMode === 'turnstile' && res.siteKey) {
+          turnstileToken = '';
+          ensureTurnstileScript(res.siteKey);
+        } else {
+          document.getElementById('turnstileWidgetWrap').style.display = 'none';
+          document.getElementById('challengeWidgetWrap').style.display = 'flex';
+          document.getElementById('suCaptchaAnswer').required = true;
+          document.getElementById('suCaptchaId').value = res.id;
+          document.getElementById('captchaQuestionText').textContent = res.question;
+          document.getElementById('suCaptchaAnswer').value = '';
+        }
+      } catch (e) {
+        document.getElementById('captchaQuestionText').textContent = 'Error loading challenge';
+      }
+    }
+
+    async function submitSignup(e) {
+      e.preventDefault();
+      hideAlert('signupAlert');
+      if (!document.getElementById('suHumanConfirm').checked) {
+        return showAlert('signupAlert', 'error', 'Please check the box confirming you are a human and not a robot.');
+      }
+
+      const btn = document.getElementById('signupSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Verifying & Creating Account...';
+
+      const payload = {
+        role: document.getElementById('suRole').value,
+        name: document.getElementById('suName').value,
+        phone: document.getElementById('suPhone').value,
+        email: document.getElementById('suEmail').value,
+        location: document.getElementById('suLocation').value,
+        task: document.getElementById('suTask').value,
+        rate: document.getElementById('suRate').value,
+        skills: document.getElementById('suSkills').value,
+        bio: document.getElementById('suBio').value,
+        password: document.getElementById('suPassword').value,
+        humanConfirm: document.getElementById('suHumanConfirm').checked,
+        captchaId: document.getElementById('suCaptchaId').value,
+        captchaAnswer: document.getElementById('suCaptchaAnswer').value,
+        turnstileToken,
+        website: document.getElementById('suWebsite').value
+      };
+
+      try {
+        const resp = await apiFetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          if (data.needCaptcha) loadCaptcha();
+          return showAlert('signupAlert', 'error', escapeHtml(data.error || 'Sign up failed.'));
+        }
+
+        lastSignupEmail = payload.email;
+        showAlert('signupAlert', 'success', '✅ Human verification passed! Your account has been created.');
+        document.getElementById('emailConfirmNotice').style.display = 'block';
+        document.getElementById('emailConfirmText').innerHTML = `We sent a verification link to <strong>${escapeHtml(payload.email)}</strong>. Please open your inbox (and spam folder) and click that link to verify your email and publish your profile.`;
+        document.getElementById('signupForm').reset();
+        selectSignupRole('worker');
+        loadCaptcha();
+      } catch (err) {
+        showAlert('signupAlert', 'error', 'Network error while signing up. Please try again.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ Verify Human & Create UkAaB Hub Account';
+      }
+    }
+
+    async function resendVerificationEmail() {
+      if (!lastSignupEmail) {
+        return showAlert('signupAlert', 'info', 'Please enter your email in the sign-up form first.');
+      }
+      const resp = await apiFetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: lastSignupEmail })
+      });
+      const data = await resp.json().catch(() => ({}));
+      showAlert('signupAlert', resp.ok ? 'success' : 'error', escapeHtml(data.message || data.error || 'Could not resend email.'));
+    }
+
+    // Handle email confirmation redirect (#access_token=... from Supabase Auth)
+    async function handleEmailConfirmationRedirect() {
+      const hash = window.location.hash || '';
+      if (!hash.includes('access_token=') && !hash.includes('error_description=')) return;
+
+      const params = new URLSearchParams(hash.replace(/^#/, ''));
+      const errorDesc = params.get('error_description');
+      const accessToken = params.get('access_token');
+
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+
+      if (errorDesc) {
+        showAlert('globalAlert', 'error', 'Email verification link error: ' + escapeHtml(errorDesc));
+        return;
+      }
+
+      if (accessToken) {
+        try {
+          const resp = await apiFetch('/api/auth/confirm-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accessToken })
+          });
+          const data = await resp.json();
+          if (resp.ok && data.user) {
+            renderMemberProfile(data.user);
+            showAlert('globalAlert', 'success', '🎉 Email verified! Your UkAaB Hub profile is now active and visible in the directory.');
+            await loadPublicData();
+          } else {
+            showAlert('globalAlert', 'error', escapeHtml(data.error || 'Could not complete email verification.'));
+          }
+        } catch {
+          showAlert('globalAlert', 'error', 'Network error completing email verification.');
+        }
+      }
+    }
+
+    // ---------- Member Login & Session ----------
+    async function checkMemberSession() {
+      try {
+        const resp = await apiFetch('/api/auth/me');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.authenticated && data.user) {
+          renderMemberProfile(data.user);
+        }
+      } catch {}
+    }
+
+    async function submitMemberLogin(e) {
+      e.preventDefault();
+      hideAlert('loginAlert');
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      try {
+        const resp = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          return showAlert('loginAlert', 'error', escapeHtml(data.error || 'Login failed.'));
+        }
+        renderMemberProfile(data.user);
+        await loadPublicData();
+      } catch {
+        showAlert('loginAlert', 'error', 'Network error while logging in.');
+      }
+    }
+
+    function renderMemberProfile(user) {
+      currentMember = user;
+      document.getElementById('navLoginBtn').textContent = '👤 My Profile';
+      document.getElementById('memberLoginPanel').style.display = 'none';
+      const panel = document.getElementById('memberProfilePanel');
+      panel.style.display = 'block';
+      document.getElementById('memberProfileContent').innerHTML = `
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+          <div class="avatar" style="background:${escapeHtml(user.avatarColor || '#0f766e')}">${escapeHtml(initials(user.name))}</div>
+          <div>
+            <h4 style="font-size:1.2rem;font-weight:800;">${escapeHtml(user.name)}</h4>
+            <span class="badge ${user.role === 'worker' ? 'badge-worker' : 'badge-client'}">${escapeHtml(user.role.toUpperCase())}</span>
+            <span class="badge badge-verified">✓ Verified Member</span>
+          </div>
+        </div>
+        <p style="font-size:0.92rem;margin-bottom:8px;"><strong>Physical Task:</strong> ${escapeHtml(user.task)}</p>
+        <p style="font-size:0.92rem;margin-bottom:8px;"><strong>Phone:</strong> ${escapeHtml(user.phone)}</p>
+        <p style="font-size:0.92rem;margin-bottom:8px;"><strong>Email:</strong> ${escapeHtml(user.email || '—')}</p>
+        <p style="font-size:0.92rem;margin-bottom:8px;"><strong>Location:</strong> ${escapeHtml(user.location)}</p>
+        <p style="font-size:0.92rem;margin-bottom:8px;"><strong>Skills:</strong> ${(user.skills || []).map(escapeHtml).join(', ') || 'None listed'}</p>
+      `;
+    }
+
+    async function logoutMember() {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+      currentMember = null;
+      document.getElementById('navLoginBtn').textContent = '🔐 Member Login';
+      document.getElementById('memberLoginPanel').style.display = 'block';
+      document.getElementById('memberProfilePanel').style.display = 'none';
+      await loadPublicData();
+    }
+
+    // ---------- Admin Backend Console ----------
+    async function checkAdminSession() {
+      try {
+        const resp = await apiFetch('/api/admin/me');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.authenticated) {
+          isAdminAuthenticated = true;
+          document.getElementById('adminLoginBox').style.display = 'none';
+          document.getElementById('adminDashboard').style.display = 'block';
+          loadAdminData();
+        }
+      } catch {}
+    }
+
+    async function submitAdminLogin(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      hideAlert('adminLoginAlert');
+      const username = document.getElementById('admUser').value;
+      const password = document.getElementById('admPass').value;
+      try {
+        const resp = await apiFetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          return showAlert('adminLoginAlert', 'error', escapeHtml(data.error || 'Invalid admin login.'));
+        }
+        isAdminAuthenticated = true;
+        document.getElementById('admPass').value = '';
+        document.getElementById('adminLoginBox').style.display = 'none';
+        document.getElementById('adminDashboard').style.display = 'block';
+        await loadAdminData();
+        await loadPublicData();
+      } catch {
+        showAlert('adminLoginAlert', 'error', 'Network error unlocking admin console.');
+      }
+    }
+
+    async function logoutAdmin() {
+      await apiFetch('/api/admin/logout', { method: 'POST' });
+      isAdminAuthenticated = false;
+      document.getElementById('adminLoginBox').style.display = 'block';
+      document.getElementById('adminDashboard').style.display = 'none';
+      await loadPublicData();
+    }
+
+    async function loadAdminData() {
+      if (!isAdminAuthenticated) return;
+      const [usersResp, jobsResp] = await Promise.all([
+        apiFetch('/api/admin/users'),
+        apiFetch('/api/jobs')
+      ]);
+      if (usersResp.status === 401) {
+        isAdminAuthenticated = false;
+        document.getElementById('adminLoginBox').style.display = 'block';
+        document.getElementById('adminDashboard').style.display = 'none';
+        return;
+      }
+      const users = await usersResp.json();
+      const jobs = jobsResp.ok ? await jobsResp.json() : [];
+
+      document.getElementById('admCountPeople').textContent = users.length;
+      const tbody = document.getElementById('adminPeopleTableBody');
+      tbody.innerHTML = users.length ? users.map(u => `
+        <tr>
+          <td><strong>${escapeHtml(u.name)}</strong>${u.email ? `<div style="font-size:0.78rem;color:var(--muted);">${escapeHtml(u.email)}</div>` : ''}</td>
+          <td><span class="badge ${u.role === 'worker' ? 'badge-worker' : 'badge-client'}">${escapeHtml(u.role)}</span></td>
+          <td>${escapeHtml(u.task)}</td>
+          <td><a href="tel:${escapeHtml(u.phone)}" style="color:var(--primary);font-weight:700;">${escapeHtml(u.phone)}</a></td>
+          <td>${escapeHtml(u.location)}</td>
+          <td>${u.verified ? '<span class="badge badge-verified">Verified</span>' : '<span class="badge badge-avail">Pending Email</span>'}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${!u.verified ? `<button class="btn btn-teal btn-sm" onclick="adminVerifyPerson('${escapeHtml(u.id)}')">Verify</button>` : ''}
+            <button class="btn btn-danger btn-sm" onclick="adminDeletePerson('${escapeHtml(u.id)}')">Delete</button>
+          </td>
+        </tr>
+      `).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted);">No workers or clients registered yet.</td></tr>`;
+
+      document.getElementById('admCountJobs').textContent = jobs.length;
+      const jbody = document.getElementById('adminJobsTableBody');
+      jbody.innerHTML = jobs.length ? jobs.map(j => `
+        <tr>
+          <td><strong>${escapeHtml(j.title)}</strong></td>
+          <td>${escapeHtml(j.category)}</td>
+          <td>${escapeHtml(j.location)}</td>
+          <td>${escapeHtml(j.pay)}</td>
+          <td>${escapeHtml(j.client)}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="adminDeleteJob('${escapeHtml(j.id)}')">Delete</button></td>
+        </tr>
+      `).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--muted);">No physical task jobs posted yet.</td></tr>`;
+    }
+
+    async function adminAddPerson(e) {
+      e.preventDefault();
+      hideAlert('adminActionAlert');
+      const payload = {
+        role: document.getElementById('admRole').value,
+        name: document.getElementById('admName').value,
+        phone: document.getElementById('admPhone').value,
+        email: document.getElementById('admEmail').value,
+        location: document.getElementById('admLocation').value,
+        task: document.getElementById('admTask').value,
+        rate: document.getElementById('admRate').value,
+        skills: document.getElementById('admSkills').value,
+        bio: document.getElementById('admBio').value
+      };
+      const resp = await apiFetch('/api/admin/people', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        return showAlert('adminActionAlert', 'error', escapeHtml(data.error || 'Could not add person.'));
+      }
+      showAlert('adminActionAlert', 'success', `✅ Added <strong>${escapeHtml(data.user.name)}</strong> (${escapeHtml(data.user.role)}) to UkAaB Hub!`);
+      document.getElementById('adminAddPersonForm').reset();
+      await loadAdminData();
+      await loadPublicData();
+    }
+
+    async function adminAddJob(e) {
+      e.preventDefault();
+      hideAlert('adminActionAlert');
+      const payload = {
+        title: document.getElementById('admJobTitle').value,
+        category: document.getElementById('admJobCategory').value,
+        location: document.getElementById('admJobLocation').value,
+        pay: document.getElementById('admJobPay').value,
+        client: document.getElementById('admJobClient').value,
+        description: document.getElementById('admJobDesc').value
+      };
+      const resp = await apiFetch('/api/admin/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        return showAlert('adminActionAlert', 'error', escapeHtml(data.error || 'Could not post job.'));
+      }
+      showAlert('adminActionAlert', 'success', `📌 Published physical task job: <strong>${escapeHtml(data.job.title)}</strong>`);
+      document.getElementById('adminAddJobForm').reset();
+      await loadAdminData();
+      await loadPublicData();
+    }
+
+    async function adminVerifyPerson(id) {
+      const resp = await apiFetch('/api/admin/people/' + encodeURIComponent(id) + '/verify', { method: 'PATCH' });
+      if (!resp.ok) {
+        return showAlert('adminActionAlert', 'error', 'Could not verify person.');
+      }
+      await loadAdminData();
+      await loadPublicData();
+    }
+
+    async function adminDeletePerson(id) {
+      const resp = await apiFetch('/api/admin/people/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (!resp.ok) {
+        return showAlert('adminActionAlert', 'error', 'Could not delete person.');
+      }
+      await loadAdminData();
+      await loadPublicData();
+    }
+
+    async function adminDeleteJob(id) {
+      const resp = await apiFetch('/api/admin/jobs/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (!resp.ok) {
+        return showAlert('adminActionAlert', 'error', 'Could not delete job.');
+      }
+      await loadAdminData();
+      await loadPublicData();
+    }
+
+    // Initialize on page load
+    window.addEventListener('DOMContentLoaded', async () => {
+      await handleEmailConfirmationRedirect();
+      await Promise.all([checkMemberSession(), checkAdminSession()]);
+      await loadPublicData();
+      loadCaptcha();
+    });
+  </script>
+</body>
+</html>
