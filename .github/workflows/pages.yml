@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -43,9 +43,24 @@ jobs:
         with:
           path: .
 
+      # GitHub's Pages backend intermittently answers "No artifacts named
+      # github-pages were found" right after the upload (a transient API
+      # failure, not a bad build). Retry rather than leaving the site stale.
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Deploy (retry after a short wait)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: Report the deploy URL
+        if: always()
+        run: |
+          url="${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}"
+          echo "Deployed to: ${url:-<no url>}" >> "$GITHUB_STEP_SUMMARY"
 
       # After the new version is live, tell Bing/DuckDuckGo/Yandex about the
       # pages that changed. Never fails the build if the API is unreachable.
