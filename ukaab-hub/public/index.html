@@ -1213,6 +1213,10 @@
   </a>
 
   <script>
+    const API_BASE = window.location.hostname.endsWith('github.io')
+      ? 'https://vmqeijmlawwoccnovnft.supabase.co/functions/v1/ukaab-api'
+      : '';
+
     let allPeople = [];
     let allJobs = [];
     let roleFilter = 'all';
@@ -1224,9 +1228,18 @@
     let isAdminAuthenticated = false;
 
     async function apiFetch(path, opts = {}) {
-      return fetch(path, {
-        credentials: 'same-origin',
-        ...opts
+      const headers = { ...(opts.headers || {}) };
+      const isAdminRoute = path.startsWith('/api/admin/');
+      const adminToken = sessionStorage.getItem('ukaab_admin_token') || '';
+      const memberToken = sessionStorage.getItem('ukaab_member_token') || '';
+      const token = isAdminRoute ? adminToken : (memberToken || adminToken);
+      if (token && !headers.Authorization) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      return fetch(`${API_BASE}${path}`, {
+        credentials: API_BASE ? 'omit' : 'same-origin',
+        ...opts,
+        headers
       });
     }
 
@@ -1578,6 +1591,7 @@
           });
           const data = await resp.json();
           if (resp.ok && data.user) {
+            if (data.token) sessionStorage.setItem('ukaab_member_token', data.token);
             renderMemberProfile(data.user);
             showAlert('globalAlert', 'success', '🎉 Email verified! Your UkAaB Hub profile is now active and visible in the directory.');
             await loadPublicData();
@@ -1592,12 +1606,15 @@
 
     // ---------- Member Login & Session ----------
     async function checkMemberSession() {
+      if (API_BASE && !sessionStorage.getItem('ukaab_member_token')) return;
       try {
         const resp = await apiFetch('/api/auth/me');
         if (!resp.ok) return;
         const data = await resp.json();
         if (data.authenticated && data.user) {
           renderMemberProfile(data.user);
+        } else {
+          sessionStorage.removeItem('ukaab_member_token');
         }
       } catch {}
     }
@@ -1617,6 +1634,7 @@
         if (!resp.ok) {
           return showAlert('loginAlert', 'error', escapeHtml(data.error || 'Login failed.'));
         }
+        if (data.token) sessionStorage.setItem('ukaab_member_token', data.token);
         renderMemberProfile(data.user);
         await loadPublicData();
       } catch {
@@ -1649,6 +1667,7 @@
 
     async function logoutMember() {
       await apiFetch('/api/auth/logout', { method: 'POST' });
+      sessionStorage.removeItem('ukaab_member_token');
       currentMember = null;
       document.getElementById('navLoginBtn').textContent = '🔐 Member Login';
       document.getElementById('memberLoginPanel').style.display = 'block';
@@ -1658,6 +1677,7 @@
 
     // ---------- Admin Backend Console ----------
     async function checkAdminSession() {
+      if (API_BASE && !sessionStorage.getItem('ukaab_admin_token')) return;
       try {
         const resp = await apiFetch('/api/admin/me');
         if (!resp.ok) return;
@@ -1667,6 +1687,8 @@
           document.getElementById('adminLoginBox').style.display = 'none';
           document.getElementById('adminDashboard').style.display = 'block';
           loadAdminData();
+        } else {
+          sessionStorage.removeItem('ukaab_admin_token');
         }
       } catch {}
     }
@@ -1686,6 +1708,7 @@
         if (!resp.ok) {
           return showAlert('adminLoginAlert', 'error', escapeHtml(data.error || 'Invalid admin login.'));
         }
+        if (data.token) sessionStorage.setItem('ukaab_admin_token', data.token);
         isAdminAuthenticated = true;
         document.getElementById('admPass').value = '';
         document.getElementById('adminLoginBox').style.display = 'none';
@@ -1699,6 +1722,7 @@
 
     async function logoutAdmin() {
       await apiFetch('/api/admin/logout', { method: 'POST' });
+      sessionStorage.removeItem('ukaab_admin_token');
       isAdminAuthenticated = false;
       document.getElementById('adminLoginBox').style.display = 'block';
       document.getElementById('adminDashboard').style.display = 'none';
@@ -1712,6 +1736,7 @@
         apiFetch('/api/jobs')
       ]);
       if (usersResp.status === 401) {
+        sessionStorage.removeItem('ukaab_admin_token');
         isAdminAuthenticated = false;
         document.getElementById('adminLoginBox').style.display = 'block';
         document.getElementById('adminDashboard').style.display = 'none';

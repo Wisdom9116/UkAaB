@@ -45,7 +45,22 @@ function timingSafeEqualStr(a, b) {
 }
 
 function verifyScryptPassword(password, storedHash) {
-  if (!password || !storedHash || !storedHash.startsWith('scrypt:')) return false;
+  if (!password || !storedHash) return false;
+  if (storedHash.startsWith('pbkdf2:')) {
+    const parts = storedHash.split(':');
+    if (parts.length !== 4) return false;
+    const iterations = parseInt(parts[1], 10);
+    const saltHex = parts[2];
+    const hashHex = parts[3];
+    if (!iterations || iterations < 10000 || !saltHex || !hashHex) return false;
+    try {
+      const derived = crypto.pbkdf2Sync(String(password), Buffer.from(saltHex, 'hex'), iterations, 32, 'sha256').toString('hex');
+      return timingSafeEqualStr(derived.toLowerCase(), hashHex.toLowerCase());
+    } catch {
+      return false;
+    }
+  }
+  if (!storedHash.startsWith('scrypt:')) return false;
   const parts = storedHash.split(':');
   if (parts.length !== 3) return false;
   const [, saltHex, hashHex] = parts;
@@ -652,7 +667,7 @@ app.post('/api/auth/confirm-session', async (req, res) => {
   );
   setSessionCookie(req, res, 'ukaab_member_session', sessionToken, 24 * 60 * 60);
 
-  res.json({ ok: true, user: toMemberSelfPerson(person) });
+  res.json({ ok: true, token: sessionToken, user: toMemberSelfPerson(person) });
 });
 
 app.post('/api/auth/login', async (req, res) => {
@@ -723,7 +738,7 @@ app.post('/api/auth/login', async (req, res) => {
   );
   setSessionCookie(req, res, 'ukaab_member_session', sessionToken, 24 * 60 * 60);
 
-  res.json({ ok: true, user: toMemberSelfPerson(person) });
+  res.json({ ok: true, token: sessionToken, user: toMemberSelfPerson(person) });
 });
 
 app.get('/api/auth/me', async (req, res) => {
@@ -800,7 +815,7 @@ app.post('/api/admin/login', async (req, res) => {
   );
   setSessionCookie(req, res, 'ukaab_admin_session', sessionToken, 8 * 60 * 60);
 
-  res.json({ ok: true, admin: { username: authorizedAdmin.username } });
+  res.json({ ok: true, token: sessionToken, admin: { username: authorizedAdmin.username } });
 });
 
 app.get('/api/admin/me', (req, res) => {
