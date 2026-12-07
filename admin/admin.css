@@ -310,8 +310,8 @@ code {
 /* ---- token expired: inline re-auth so edits are never lost ---- */
 .reauth {
   position: sticky;
-  top: 0;
-  z-index: 50;
+  top: 57px; /* clears the sticky header instead of hiding it */
+  z-index: 40;
   background: #2a1216;
   border-bottom: 1px solid rgba(253, 164, 175, .35);
   padding: 14px 16px;
