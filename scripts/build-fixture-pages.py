@@ -229,7 +229,7 @@ def page(tip, tipsters, all_tips, same_fixture):
     related = related[:4]
 
     related_html = "".join(
-        f'<li><a href="./{slugify(str(r["homeTeam"]) + " v " + str(r["awayTeam"]))}/">'
+        f'<li><a href="../{slugify(str(r["homeTeam"]) + " v " + str(r["awayTeam"]))}/">'
         f'{esc(r["homeTeam"])} v {esc(r["awayTeam"])}</a> — {esc(r["selection"])} '
         f'<span class="muted">({esc(r["league"])}, {esc(fmt_short(r.get("kickoff")))})</span></li>'
         for r in related
