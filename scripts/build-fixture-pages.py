@@ -318,7 +318,7 @@ def page(tip, tipsters, all_tips, same_fixture):
         <div>Decimal odds<b>{odds:.2f}</b></div>
         <div>Stake<b>{stake:.1f}u</b></div>
         <div>Confidence<b>{conf}/5</b></div>
-        <div>Result<b>{esc(money)}</b></div>
+        <div>{"Result" if status_label != "Upcoming" else "At stake"}<b>{esc(money)}</b></div>
       </div>
     </div>
 
