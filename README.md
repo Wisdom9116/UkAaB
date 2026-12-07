@@ -194,6 +194,12 @@ run
 or add a `CNAME` file containing just the domain. Finish with
 **Settings → Pages → Enforce HTTPS**.
 
+## 🔑 Security
+
+One item needs you: the Android upload key is currently committed to this public
+repo. **Read [`SECURITY.md`](SECURITY.md)** — it is a 15-minute, free fix and the
+steps are written out.
+
 ## 🧰 UkAaB Hub (separate app, same repo)
 
 `ukaab-hub/` is a second, unrelated product: a Ghana-focused marketplace connecting
