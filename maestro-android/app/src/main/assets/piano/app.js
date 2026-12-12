@@ -1978,6 +1978,9 @@
     noteOn(midi, 0.82, holdId, instrument);
     state.activePointerNotes.set(e.pointerId, { midi, holdId, containerId, instrument, pointerType: e.pointerType });
     state.pointerDown = true;
+
+    // Arranger: chord detection / sync start from lower keyboard zone
+    arrangerNoteOn(midi, containerId);
   }
 
   function handlePointerMove(e) {
@@ -2002,18 +2005,21 @@
 
     // Release old
     noteOff(existing.holdId, existing.midi);
+    arrangerNoteOff(existing.midi);
 
     // Play new
     const instrument = getInstrumentForMidi(midi, containerId);
     const holdId = pointerIdToHoldId(e.pointerId, midi, containerId);
     noteOn(midi, 0.78, holdId, instrument);
     state.activePointerNotes.set(e.pointerId, { midi, holdId, containerId, instrument, pointerType: existing.pointerType });
+    arrangerNoteOn(midi, containerId);
   }
 
   function handlePointerUp(e) {
     const existing = state.activePointerNotes.get(e.pointerId);
     if (existing) {
       noteOff(existing.holdId, existing.midi);
+      arrangerNoteOff(existing.midi);
       state.activePointerNotes.delete(e.pointerId);
     }
     if (state.activePointerNotes.size === 0) state.pointerDown = false;
@@ -2078,6 +2084,7 @@
 
     computerKeysDown.set(code, { midi, holdId });
     noteOn(midi, 0.8, holdId, instrument);
+    arrangerNoteOn(midi, 'keyboard');
   }
 
   function handleKeyUp(e) {
@@ -2098,6 +2105,7 @@
     if (held) {
       e.preventDefault();
       noteOff(held.holdId, held.midi);
+      arrangerNoteOff(held.midi);
       computerKeysDown.delete(code);
     }
   }
@@ -3024,6 +3032,12 @@
     state.chordRoot = dom.chordRoot.value;
     state.chordType = dom.chordType.value;
     updateChordDisplay();
+    // Keep arranger in sync with manual chord selection
+    if (typeof Arranger !== 'undefined') {
+      Arranger.currentChord = { root: state.chordRoot, type: state.chordType };
+      Arranger.detectedChord = null;
+    }
+    if (typeof syncArrangerUI === 'function') syncArrangerUI();
     // If loop/arp is active, restart so it uses the new chord
     restartChordPlaybackIfActive();
   }
@@ -3040,8 +3054,805 @@
     }
   }
 
+
   // ============================================================
-  // 12. EVENT WIRING
+  // 12. ARRANGER (AUTO-ACCOMPANIMENT)
+  // ============================================================
+
+  const Arranger = {
+    style: '16beat',
+    running: false,
+    syncStart: false,
+    accOn: true,
+    section: 'mainA',       // intro|mainA|mainB|fillA|fillB|ending
+    nextSection: null,
+    pendingSection: null,
+    currentChord: { root: 'C', type: 'maj' },
+    detectedChord: null,
+    step: 0,
+    transpose: 0,
+    metronome: false,
+    timer: null,
+    nextTickTime: 0,
+    scheduleAhead: 0.12, // seconds
+    lookaheadMs: 25,
+    // track active scheduled nodes for cleanup
+    scheduledVoices: [],
+    // for chord detection
+    heldAccompMidis: new Set(),
+    lastAccompTrigger: 0,
+    // count-in / bar tracking
+    barStep: 0,
+    fillStepsRemaining: 0,
+    endingStepsRemaining: 0,
+    startedBySync: false
+  };
+
+  const ARRANGER_STYLES = {
+    '8beat':   { name: '8-Beat Pop',    bpm: 120, swing: 0 },
+    '16beat':  { name: '16-Beat Pop',   bpm: 118, swing: 0 },
+    'rock':    { name: 'Rock',          bpm: 132, swing: 0 },
+    'ballad':  { name: 'Slow Ballad',   bpm: 72,  swing: 0 },
+    'disco':   { name: 'Disco Dance',   bpm: 124, swing: 0 },
+    'bossa':   { name: 'Bossa Nova',    bpm: 120, swing: 0 },
+    'reggae':  { name: 'Reggae',        bpm: 92,  swing: 0 },
+    'waltz':   { name: 'Waltz',         bpm: 92,  swing: 0 },
+    'gospel':  { name: 'Gospel Shuffle',bpm: 100, swing: 0.18 },
+    'country': { name: 'Country',       bpm: 126, swing: 0 }
+  };
+
+  function arrangerBpm() {
+    return clamp(state.bpm, 50, 200);
+  }
+
+  function secondsPer16th() {
+    return 60 / arrangerBpm() / 4;
+  }
+
+  function getStyleDef() {
+    return ARRANGER_STYLES[Arranger.style] || ARRANGER_STYLES['16beat'];
+  }
+
+  function ensureAudio() {
+    AudioEngine.ensure();
+    AudioEngine.resume();
+    return AudioEngine.ready ? AudioEngine.ctx : null;
+  }
+
+  function drumKick(time, vel = 0.9) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = time;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.06);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.9 * vel, t + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    const click = ctx.createOscillator();
+    click.type = 'square';
+    click.frequency.setValueAtTime(220, t);
+    const clickGain = ctx.createGain();
+    clickGain.gain.setValueAtTime(0.15 * vel, t);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
+    osc.connect(gain); gain.connect(AudioEngine.compressor);
+    click.connect(clickGain); clickGain.connect(AudioEngine.compressor);
+    osc.start(t); osc.stop(t + 0.4);
+    click.start(t); click.stop(t + 0.03);
+  }
+
+  function drumSnare(time, vel = 0.7) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = time;
+    // noise
+    const bufferSize = Math.floor(ctx.sampleRate * 0.2);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = 'highpass';
+    noiseFilter.frequency.value = 1800;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.6 * vel, t);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(AudioEngine.compressor);
+
+    // tone
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(250, t);
+    osc.frequency.exponentialRampToValueAtTime(160, t + 0.03);
+    const oscGain = ctx.createGain();
+    oscGain.gain.setValueAtTime(0.45 * vel, t);
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    osc.connect(oscGain); oscGain.connect(AudioEngine.compressor);
+
+    noise.start(t); noise.stop(t + 0.2);
+    osc.start(t); osc.stop(t + 0.1);
+  }
+
+  function drumHat(time, vel = 0.35, open = false) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = time;
+    const dur = open ? 0.28 : 0.05;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 7000;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 9000;
+    bp.Q.value = 0.8;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime((open ? 0.22 : 0.18) * vel, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    noise.connect(hp); hp.connect(bp); bp.connect(gain); gain.connect(AudioEngine.compressor);
+    noise.start(t); noise.stop(t + dur + 0.01);
+  }
+
+  function drumCrash(time, vel = 0.5) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = time;
+    const dur = 0.8;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 5000;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.35 * vel, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    noise.connect(hp); hp.connect(gain); gain.connect(AudioEngine.compressor);
+    noise.start(t); noise.stop(t + dur + 0.01);
+  }
+
+  function playAccompBass(midi, time, duration, vel = 0.55) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = time;
+    const freq = midiToFreq(midi);
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, t);
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(freq, t);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900, t);
+    filter.frequency.exponentialRampToValueAtTime(280, t + Math.min(duration, 0.25));
+    filter.Q.value = 2;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.38 * vel, t + 0.01);
+    gain.gain.setValueAtTime(0.32 * vel, t + Math.max(0.03, duration - 0.04));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.45;
+    osc.connect(filter);
+    sub.connect(subGain); subGain.connect(filter);
+    filter.connect(gain); gain.connect(AudioEngine.compressor);
+    osc.start(t); osc.stop(t + duration + 0.05);
+    sub.start(t); sub.stop(t + duration + 0.05);
+  }
+
+  function playAccompChord(midis, time, duration, vel = 0.28) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = time;
+    midis.forEach((midi, i) => {
+      const freq = midiToFreq(midi);
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      // slight stagger for realism
+      const start = t + i * 0.008;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2600, start);
+      filter.frequency.exponentialRampToValueAtTime(900, start + Math.min(duration, 0.3));
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vel * (0.9 - i * 0.05), start + 0.015);
+      gain.gain.setValueAtTime(vel * 0.55, start + Math.max(0.04, duration - 0.05));
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(filter); filter.connect(gain); gain.connect(AudioEngine.compressor);
+      osc.start(start); osc.stop(start + duration + 0.05);
+    });
+  }
+
+  // ---- Pattern helpers ----
+  // step: { d: [drumHits], b: bassSemitoneOffset|null, c: chordVel(0-1)|0 }
+  // drumHits: 'K' kick, 'S' snare, 'H' closed hat, 'O' open hat, 'R' ride, 'C' crash, 'T' rim
+  function st(d, b, c) { return { d: d || '', b: b === undefined ? null : b, c: c || 0 }; }
+
+  // Build common drum patterns
+  function drum8Beat() {
+    // 16 steps = 1 bar
+    return [
+      st('KH', 0, 0.55), st('H', null, 0),   st('H', 0, 0.35),  st('H', null, 0),
+      st('SH', 7, 0.55), st('H', null, 0),   st('H', 0, 0.35),  st('H', null, 0),
+      st('KH', 0, 0.55), st('H', null, 0),   st('KH', 7, 0.35), st('H', null, 0),
+      st('SH', 7, 0.55), st('H', null, 0),   st('H', 0, 0.35),  st('H', null, 0),
+    ];
+  }
+
+  function drum16Beat() {
+    return [
+      st('KH', 0, 0.5),  st('H', null, 0),  st('H', 0, 0.25),  st('H', null, 0),
+      st('SH', 7, 0.5),  st('H', null, 0),  st('H', 0, 0.25),  st('H', 7, 0),
+      st('KH', 0, 0.5),  st('H', 7, 0),     st('KH', 0, 0.25), st('H', null, 0),
+      st('SH', 7, 0.5),  st('H', null, 0),  st('H', 0, 0.25),  st('H', null, 0),
+    ];
+  }
+
+  function drumRock() {
+    return [
+      st('KH', 0, 0.6),  st('H', null, 0),  st('KH', 0, 0.3),  st('H', null, 0),
+      st('SH', 7, 0.6),  st('H', null, 0),  st('H', 7, 0.3),   st('H', null, 0),
+      st('KH', 0, 0.6),  st('H', null, 0),  st('KH', 0, 0.3),  st('H', null, 0),
+      st('SH', 7, 0.6),  st('H', null, 0),  st('H', 7, 0.3),   st('H', null, 0),
+    ];
+  }
+
+  function drumBallad() {
+    return [
+      st('KH', 0, 0.4),  st('', null, 0),   st('H', null, 0.2), st('', null, 0),
+      st('SH', 7, 0.4),  st('', null, 0),   st('H', null, 0.2), st('', null, 0),
+      st('KH', 0, 0.4),  st('', null, 0),   st('H', 7, 0.2),    st('', null, 0),
+      st('SH', 7, 0.4),  st('', null, 0),   st('H', null, 0.2), st('', null, 0),
+    ];
+  }
+
+  function drumDisco() {
+    return [
+      st('KH', 0, 0.55), st('H', null, 0),  st('OH', 0, 0.3),  st('H', null, 0),
+      st('KSH', 7, 0.55),st('H', null, 0),  st('OH', 0, 0.3),  st('H', null, 0),
+      st('KH', 0, 0.55), st('H', null, 0),  st('OH', 7, 0.3),  st('H', null, 0),
+      st('KSH', 7, 0.55),st('H', null, 0),  st('OH', 0, 0.3),  st('H', null, 0),
+    ];
+  }
+
+  function drumBossa() {
+    return [
+      st('KH', 0, 0.4),  st('H', null, 0),  st('H', null, 0.25), st('K', 7, 0),
+      st('SH', null, 0.35), st('H', null, 0), st('KH', 0, 0.2), st('H', null, 0),
+      st('KH', 7, 0.4),  st('H', null, 0),  st('H', 0, 0.25),  st('K', null, 0),
+      st('SH', 7, 0.35), st('H', null, 0),  st('H', null, 0.2), st('H', null, 0),
+    ];
+  }
+
+  function drumReggae() {
+    return [
+      st('H', 0, 0.35),  st('', null, 0),   st('H', null, 0.2), st('', null, 0),
+      st('KSH', 7, 0.55),st('', null, 0),   st('H', 0, 0.2),   st('', null, 0),
+      st('H', 0, 0.35),  st('', null, 0),   st('H', null, 0.2), st('', null, 0),
+      st('KSH', 7, 0.55),st('', null, 0),   st('H', 0, 0.2),   st('H', null, 0),
+    ];
+  }
+
+  function drumWaltz() {
+    // 12 steps (3/4 feel in 16th grid = 12 steps)
+    return [
+      st('KH', 0, 0.55), st('H', null, 0),  st('H', null, 0.2), st('H', null, 0),
+      st('SH', 7, 0.4),  st('H', null, 0),  st('H', 0, 0.2),    st('H', null, 0),
+      st('SH', 7, 0.4),  st('H', null, 0),  st('H', null, 0.2), st('H', null, 0),
+    ];
+  }
+
+  function drumGospel() {
+    return [
+      st('KH', 0, 0.5),  st('H', 0, 0.2),   st('H', null, 0.35), st('H', 7, 0),
+      st('SH', 7, 0.55), st('H', null, 0),  st('H', 0, 0.35),    st('KH', null, 0),
+      st('KH', 0, 0.5),  st('H', 7, 0.2),   st('H', null, 0.35), st('H', 0, 0),
+      st('SH', 7, 0.55), st('H', null, 0),  st('H', 0, 0.35),    st('H', null, 0),
+    ];
+  }
+
+  function drumCountry() {
+    return [
+      st('KH', 0, 0.5),  st('H', null, 0),  st('KH', 7, 0.3),  st('H', null, 0),
+      st('SH', 0, 0.55), st('H', null, 0),  st('KH', 7, 0.3),  st('H', null, 0),
+      st('KH', 0, 0.5),  st('H', null, 0),  st('KH', 7, 0.3),  st('H', null, 0),
+      st('SH', 0, 0.55), st('H', null, 0),  st('KH', 7, 0.3),  st('H', null, 0),
+    ];
+  }
+
+  function makeFill(basePattern) {
+    // Create a fill from the base pattern: add more snare hits in last quarter
+    const p = basePattern.map(s => ({ d: s.d, b: s.b, c: s.c }));
+    const len = p.length;
+    const start = Math.floor(len * 0.75);
+    for (let i = start; i < len; i++) {
+      const step = p[i];
+      // add snare/tom-like feel using snare + kick
+      if (i % 2 === 0) step.d = (step.d || '') + 'S';
+      if (i >= len - 2) step.d = (step.d || '') + 'S';
+      step.c = step.c ? step.c : 0.25;
+    }
+    // crash on first step of next bar is handled by caller
+    return p;
+  }
+
+  function makeIntro(basePattern) {
+    const p = basePattern.map(s => ({ d: s.d, b: s.b, c: s.c }));
+    // add crash on first hit
+    if (p[0]) p[0] = { d: (p[0].d || '') + 'C', b: p[0].b, c: p[0].c || 0.6 };
+    return p;
+  }
+
+  function makeEnding(basePattern) {
+    const p = basePattern.map(s => ({ d: s.d, b: s.b, c: s.c }));
+    if (p[0]) p[0] = { d: (p[0].d || '') + 'C', b: p[0].b, c: p[0].c || 0.7 };
+    // last hit stronger
+    const last = p.length - 1;
+    if (p[last]) p[last] = { d: (p[last].d || '') + 'KS', b: 0, c: 0.8 };
+    return p;
+  }
+
+  function clonePattern(p) {
+    return p.map(s => ({ d: s.d, b: s.b, c: s.c }));
+  }
+
+  function buildStylePatterns() {
+    const styles = {};
+    const bases = {
+      '8beat': drum8Beat(),
+      '16beat': drum16Beat(),
+      'rock': drumRock(),
+      'ballad': drumBallad(),
+      'disco': drumDisco(),
+      'bossa': drumBossa(),
+      'reggae': drumReggae(),
+      'waltz': drumWaltz(),
+      'gospel': drumGospel(),
+      'country': drumCountry(),
+    };
+
+    for (const [id, base] of Object.entries(bases)) {
+      // mainB is a slight variation (more open hats / different bass feel)
+      const mainB = clonePattern(base).map((s, i) => {
+        const ns = { ...s };
+        if (i % 4 === 2 && ns.d.indexOf('H') >= 0) ns.d = ns.d.replace('H', 'O');
+        if (ns.b === 7 && i % 8 === 6) ns.b = 5;
+        if (i % 8 === 7) ns.c = ns.c ? ns.c : 0.2;
+        return ns;
+      });
+      styles[id] = {
+        mainA: base,
+        mainB: mainB,
+        fillA: makeFill(base),
+        fillB: makeFill(mainB),
+        intro: makeIntro(base),
+        ending: makeEnding(base)
+      };
+    }
+    return styles;
+  }
+
+  const STYLE_PATTERNS = buildStylePatterns();
+
+  function getPattern(section) {
+    const style = STYLE_PATTERNS[Arranger.style] || STYLE_PATTERNS['16beat'];
+    return style[section] || style.mainA;
+  }
+
+  function currentAccompChord() {
+    // Use detected chord if available, else use manually selected chord
+    const c = Arranger.detectedChord || Arranger.currentChord || { root: state.chordRoot, type: state.chordType };
+    return { root: c.root, type: c.type };
+  }
+
+  function chordToMidiNotes(root, type, baseOctave) {
+    const chord = getChord(root, type, baseOctave);
+    return chord.midiNotes;
+  }
+
+  function bassNoteForOffset(root, type, offset, bassOctave) {
+    // offset is semitones relative to root; sometimes we want 5th, 7th etc.
+    const rootPc = noteIndex(root);
+    const pc = ((rootPc + (offset || 0)) % 12 + 12) % 12;
+    return (bassOctave + 1) * 12 + pc;
+  }
+
+  function scheduleDrumHit(hitChar, time, vel) {
+    switch (hitChar) {
+      case 'K': drumKick(time, vel); break;
+      case 'S': drumSnare(time, vel); break;
+      case 'H': drumHat(time, vel, false); break;
+      case 'O': drumHat(time, vel, true); break;
+      case 'C': drumCrash(time, vel); break;
+      case 'R': drumHat(time, vel * 0.8, false); break;
+      case 'T': drumSnare(time, vel * 0.4); break;
+    }
+  }
+
+  function scheduleStep(stepIndex, time) {
+    const section = Arranger.section;
+    const pattern = getPattern(section);
+    const len = pattern.length;
+    const idx = ((stepIndex % len) + len) % len;
+    const step = pattern[idx];
+    if (!step) return;
+
+    const chord = currentAccompChord();
+    const styleDef = getStyleDef();
+    const velScale = 0.9;
+
+    // Drums
+    if (step.d) {
+      for (const ch of step.d) {
+        // Slightly accent beat 1
+        const accent = (idx === 0) ? 1.0 : (idx % 4 === 0 ? 0.92 : 0.82);
+        scheduleDrumHit(ch, time, velScale * accent);
+      }
+    }
+
+    // Metronome click on quarter notes
+    if (Arranger.metronome && idx % 4 === 0) {
+      metronomeClick(time, idx === 0);
+    }
+
+    // Bass
+    if (step.b !== null && step.b !== undefined && Arranger.accOn) {
+      const bassMidi = bassNoteForOffset(chord.root, chord.type, step.b, 2) + Arranger.transpose;
+      const dur = secondsPer16th() * 1.6;
+      playAccompBass(bassMidi, time, dur, 0.55);
+    }
+
+    // Chord
+    if (step.c && Arranger.accOn) {
+      const oct = 4;
+      const midis = chordToMidiNotes(chord.root, chord.type, oct);
+      // keep voicing compact
+      const compact = midis.map(m => {
+        const t = m + Arranger.transpose;
+        return t > 76 ? t - 12 : t;
+      });
+      const dur = secondsPer16th() * 1.8;
+      playAccompChord(compact, time, dur, 0.26 * step.c);
+    }
+  }
+
+  function metronomeClick(time, downbeat) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(downbeat ? 1760 : 1320, time);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(downbeat ? 0.18 : 0.1, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.04);
+    osc.connect(gain); gain.connect(AudioEngine.compressor);
+    osc.start(time); osc.stop(time + 0.05);
+  }
+
+  function arrangerTick() {
+    const ctx = ensureAudio();
+    if (!ctx || !Arranger.running) return;
+
+    const lookahead = Arranger.scheduleAhead;
+    const now = ctx.currentTime;
+
+    // Prevent burst catch-up after tempo change or tab hiccup
+    if (Arranger.nextTickTime < now - 0.25) {
+      Arranger.nextTickTime = now;
+    }
+
+    while (Arranger.nextTickTime < now + lookahead) {
+      const stepDur = secondsPer16th();
+      const t = Math.max(now, Arranger.nextTickTime);
+      const pattern = getPattern(Arranger.section);
+      const len = pattern.length;
+      const idx = ((Arranger.step % len) + len) % len;
+
+      // Schedule this step
+      scheduleStep(Arranger.step, t);
+
+      // Advance
+      Arranger.step++;
+      Arranger.barStep = Arranger.step % len;
+      Arranger.nextTickTime += stepDur;
+
+      // Handle section transitions at pattern boundary
+      if (Arranger.step % len === 0) {
+        // End of pattern
+        if (Arranger.section === 'intro') {
+          Arranger.section = 'mainA';
+          Arranger.step = 0;
+          Arranger.nextSection = null;
+          syncArrangerUI();
+        } else if (Arranger.section === 'ending') {
+          // Stop after ending
+          Arranger.section = 'mainA';
+          Arranger.step = 0;
+          Arranger.nextSection = null;
+          // schedule stop slightly after last note
+          const stopAt = t + stepDur * 2;
+          setTimeout(() => {
+            if (Arranger.running) stopArranger(false);
+          }, Math.max(0, (stopAt - ctx.currentTime) * 1000));
+          syncArrangerUI();
+          return;
+        } else if (Arranger.section === 'fillA' || Arranger.section === 'fillB') {
+          // After fill, go to the next main variation
+          const target = Arranger.nextSection || (Arranger.section === 'fillA' ? 'mainB' : 'mainA');
+          Arranger.section = target;
+          Arranger.step = 0;
+          Arranger.nextSection = null;
+          syncArrangerUI();
+        } else {
+          // mainA/mainB looping: apply pending section if any
+          if (Arranger.nextSection) {
+            Arranger.section = Arranger.nextSection;
+            Arranger.step = 0;
+            Arranger.nextSection = null;
+            syncArrangerUI();
+          } else {
+            Arranger.step = 0; // loop
+          }
+        }
+      }
+    }
+  }
+
+  function startArranger(fromSync) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    if (Arranger.running) return;
+
+    Arranger.running = true;
+    Arranger.startedBySync = !!fromSync;
+    Arranger.step = 0;
+    Arranger.barStep = 0;
+    Arranger.nextTickTime = ctx.currentTime + 0.05;
+    Arranger.timer = setInterval(arrangerTick, Arranger.lookaheadMs);
+    syncArrangerUI();
+    updateArrangerStatus('Playing — ' + (getStyleDef().name) + ' at ' + state.bpm + ' BPM.');
+  }
+
+  function stopArranger(resetSync) {
+    Arranger.running = false;
+    if (Arranger.timer) {
+      clearInterval(Arranger.timer);
+      Arranger.timer = null;
+    }
+    // stop any lingering accompaniment is handled by natural note decay
+    if (resetSync !== false && Arranger.syncStart) {
+      // keep sync armed
+      updateArrangerStatus('Sync Start armed — play a chord in the lower keys to start.');
+    } else {
+      updateArrangerStatus('Stopped.');
+    }
+    syncArrangerUI();
+  }
+
+  function toggleArrangerStart() {
+    if (Arranger.running) {
+      stopArranger(false);
+      updateArrangerStatus('Stopped.');
+    } else {
+      startArranger(false);
+    }
+  }
+
+  function triggerSyncStartIfArmed() {
+    if (!Arranger.syncStart) return false;
+    if (Arranger.running) return false;
+    startArranger(true);
+    return true;
+  }
+
+  function setArrangerSection(section) {
+    const valid = ['intro', 'mainA', 'mainB', 'fillA', 'fillB', 'ending'];
+    if (!valid.includes(section)) return;
+
+    if (!Arranger.running) {
+      Arranger.section = section;
+      Arranger.nextSection = null;
+      syncArrangerUI();
+      return;
+    }
+
+    if (section === 'fillA' || section === 'fillB') {
+      // trigger fill immediately (next bar boundary is handled; for simplicity queue it)
+      Arranger.nextSection = section === 'fillA' ? 'mainB' : 'mainA';
+      // jump to fill now
+      Arranger.section = section;
+      Arranger.step = 0;
+      syncArrangerUI();
+      return;
+    }
+
+    if (section === 'intro' || section === 'ending') {
+      // queue to play now
+      Arranger.section = section;
+      Arranger.step = 0;
+      Arranger.nextSection = null;
+      syncArrangerUI();
+      return;
+    }
+
+    // mainA/mainB: queue for next boundary
+    Arranger.nextSection = section;
+    syncArrangerUI();
+  }
+
+  function updateArrangerStatus(text) {
+    const el = document.getElementById('arrangerStatus');
+    if (el) el.innerHTML = text;
+  }
+
+  function syncArrangerUI() {
+    const startBtn = document.getElementById('arrangerStartBtn');
+    const startLabel = document.getElementById('arrangerStartLabel');
+    if (startBtn) startBtn.setAttribute('aria-pressed', Arranger.running ? 'true' : 'false');
+    if (startLabel) startLabel.textContent = Arranger.running ? 'Stop' : 'Start';
+
+    const syncBtn = document.getElementById('syncStartBtn');
+    if (syncBtn) syncBtn.setAttribute('aria-pressed', Arranger.syncStart ? 'true' : 'false');
+    const accBtn = document.getElementById('accToggleBtn');
+    if (accBtn) {
+      accBtn.setAttribute('aria-pressed', Arranger.accOn ? 'true' : 'false');
+      const label = accBtn.querySelector('span:last-child');
+      if (label) label.textContent = Arranger.accOn ? 'ACC On' : 'ACC Off';
+    }
+    const metroBtn = document.getElementById('metronomeBtn');
+    if (metroBtn) metroBtn.setAttribute('aria-pressed', Arranger.metronome ? 'true' : 'false');
+
+    // Section buttons
+    const sections = ['intro','fillA','mainA','mainB','fillB','ending'];
+    sections.forEach(sec => {
+      const btn = document.getElementById(sec + 'Btn') || document.getElementById(sec.replace('A','A').replace('B','B') + 'Btn');
+      // IDs are introBtn, fillABtn, mainABtn, mainBBtn, fillBBtn, endingBtn
+    });
+    const map = {
+      intro: 'introBtn',
+      fillA: 'fillABtn',
+      mainA: 'mainABtn',
+      mainB: 'mainBBtn',
+      fillB: 'fillBBtn',
+      ending: 'endingBtn'
+    };
+    Object.entries(map).forEach(([sec, id]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.classList.toggle('is-active', Arranger.section === sec);
+      btn.classList.toggle('is-pending', Arranger.nextSection === sec);
+    });
+
+    // Chord display
+    const chord = currentAccompChord();
+    const chordEl = document.getElementById('arrangerChordDisplay');
+    if (chordEl) chordEl.textContent = formatChordSymbol(chord.root, chord.type);
+
+    // Tempo display
+    const tempoEl = document.getElementById('arrangerTempoValue');
+    if (tempoEl) tempoEl.textContent = String(state.bpm);
+
+    const transEl = document.getElementById('transposeValue');
+    if (transEl) transEl.textContent = (Arranger.transpose > 0 ? '+' : '') + Arranger.transpose;
+  }
+
+  function detectChordFromPitchClasses(pcs) {
+    // pcs: array of pitch class numbers (0-11), sorted
+    const unique = Array.from(new Set(pcs.map(n => ((n % 12) + 12) % 12))).sort((a,b) => a-b);
+    if (unique.length === 0) return null;
+    if (unique.length === 1) {
+      // single note - treat as major chord
+      return { root: NOTE_NAMES[unique[0]], type: 'maj' };
+    }
+
+    // Try each note as potential root
+    let best = null;
+    let bestScore = -1;
+
+    for (let r = 0; r < unique.length; r++) {
+      const root = unique[r];
+      const intervals = unique.map(pc => ((pc - root) % 12 + 12) % 12).sort((a,b) => a-b);
+      // Match against known chord types (prefer richer matches)
+      for (const [type, formula] of Object.entries(CHORD_FORMULAS)) {
+        const formulaSet = new Set(formula.intervals.map(i => ((i % 12) + 12) % 12));
+        const intervalSet = new Set(intervals);
+        // All pressed notes must be in the formula
+        let allMatch = true;
+        for (const iv of intervalSet) {
+          if (!formulaSet.has(iv)) { allMatch = false; break; }
+        }
+        if (!allMatch) continue;
+        // Score: number of matched formula tones, bonus for exact length, bonus for common types
+        let score = intervals.length * 2;
+        if (formulaSet.size === intervalSet.size) score += 2;
+        // prefer common types
+        const common = { 'maj': 5, 'min': 5, '7': 4, 'min7': 4, 'maj7': 3, 'dim': 2, 'aug': 2, 'sus4': 2, 'sus2': 2 };
+        score += (common[type] || 0);
+        // prefer root being the lowest note
+        if (r === 0) score += 2;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { root: NOTE_NAMES[root], type: type };
+        }
+      }
+    }
+
+    // Fallback: if no exact match, guess major/minor from third
+    if (!best && unique.length >= 2) {
+      const root = unique[0];
+      const intervals = unique.map(pc => ((pc - root) % 12 + 12) % 12);
+      if (intervals.includes(3)) best = { root: NOTE_NAMES[root], type: 'min' };
+      else if (intervals.includes(4)) best = { root: NOTE_NAMES[root], type: 'maj' };
+      else best = { root: NOTE_NAMES[root], type: 'maj' };
+    }
+
+    return best;
+  }
+
+  function updateDetectedChordFromHeld() {
+    if (Arranger.heldAccompMidis.size === 0) return;
+    const pcs = Array.from(Arranger.heldAccompMidis).map(m => ((m % 12) + 12) % 12);
+    const detected = detectChordFromPitchClasses(pcs);
+    if (detected) {
+      Arranger.detectedChord = detected;
+      Arranger.currentChord = { root: detected.root, type: detected.type };
+      // Also sync the main chord explorer so the user sees it
+      dom.chordRoot.value = detected.root;
+      // Make sure type exists in select
+      if (CHORD_FORMULAS[detected.type]) {
+        dom.chordType.value = detected.type;
+      }
+      state.chordRoot = detected.root;
+      state.chordType = CHORD_FORMULAS[detected.type] ? detected.type : state.chordType;
+      updateChordDisplay();
+      syncArrangerUI();
+      // Trigger sync start if armed
+      triggerSyncStartIfArmed();
+    }
+  }
+
+  function isInAccompZone(midi, containerId) {
+    // Accompaniment zone is active when the arranger is running or sync start is armed
+    if (!Arranger.running && !Arranger.syncStart) return false;
+    // In duet mode, don't hijack
+    if (state.mode === 'duet') return false;
+    // Below split point
+    return midi < state.splitPoint;
+  }
+
+  function arrangerNoteOn(midi, containerId) {
+    if (state.mode === 'duet') return;
+    if (!Arranger.running && !Arranger.syncStart) return;
+    if (midi < state.splitPoint) {
+      Arranger.heldAccompMidis.add(midi);
+      updateDetectedChordFromHeld();
+    }
+  }
+
+  function arrangerNoteOff(midi) {
+    if (Arranger.heldAccompMidis.has(midi)) {
+      Arranger.heldAccompMidis.delete(midi);
+      // Don't clear the detected chord when keys are released; keep last chord
+      // (this is how real arrangers behave)
+    }
+  }
+
+  // ============================================================
+  // 13. EVENT WIRING
   // ============================================================
 
   function bindKeyboardEvents() {
@@ -3076,6 +3887,10 @@
     // Release everything when tab loses visibility
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        if (typeof stopArranger === 'function' && Arranger.running) {
+          stopArranger(false);
+          updateArrangerStatus('Paused (tab hidden).');
+        }
         AudioEngine.stopAll(0.05);
         clearAllPressedVisuals();
         computerKeysDown.clear();
@@ -3231,6 +4046,108 @@
       });
     }
 
+    // ---- Arranger controls ----
+    const styleSelect = document.getElementById('styleSelect');
+    const tempoDown = document.getElementById('tempoDown');
+    const tempoUp = document.getElementById('tempoUp');
+    const transposeDown = document.getElementById('transposeDown');
+    const transposeUp = document.getElementById('transposeUp');
+    const syncStartBtn = document.getElementById('syncStartBtn');
+    const accToggleBtn = document.getElementById('accToggleBtn');
+    const metronomeBtn = document.getElementById('metronomeBtn');
+    const arrangerStartBtn = document.getElementById('arrangerStartBtn');
+    const arrangerStopBtn = document.getElementById('arrangerStopBtn');
+
+    if (styleSelect) {
+      styleSelect.addEventListener('change', () => {
+        Arranger.style = styleSelect.value;
+        const def = getStyleDef();
+        if (def && def.bpm) {
+          setBpm(def.bpm);
+          // update arranger display
+          const tempoEl = document.getElementById('arrangerTempoValue');
+          if (tempoEl) tempoEl.textContent = String(state.bpm);
+        }
+        updateArrangerStatus('Style: ' + (def ? def.name : Arranger.style) + '.');
+      });
+    }
+
+    if (tempoDown) tempoDown.addEventListener('click', () => {
+      setBpm(state.bpm - 5);
+      const tempoEl = document.getElementById('arrangerTempoValue');
+      if (tempoEl) tempoEl.textContent = String(state.bpm);
+    });
+    if (tempoUp) tempoUp.addEventListener('click', () => {
+      setBpm(state.bpm + 5);
+      const tempoEl = document.getElementById('arrangerTempoValue');
+      if (tempoEl) tempoEl.textContent = String(state.bpm);
+    });
+
+    if (transposeDown) transposeDown.addEventListener('click', () => {
+      Arranger.transpose = clamp(Arranger.transpose - 1, -12, 12);
+      syncArrangerUI();
+    });
+    if (transposeUp) transposeUp.addEventListener('click', () => {
+      Arranger.transpose = clamp(Arranger.transpose + 1, -12, 12);
+      syncArrangerUI();
+    });
+
+    if (syncStartBtn) syncStartBtn.addEventListener('click', () => {
+      Arranger.syncStart = !Arranger.syncStart;
+      if (Arranger.syncStart && !Arranger.running) {
+        updateArrangerStatus('Sync Start armed — play a chord in the lower keys to start.');
+      } else if (!Arranger.syncStart) {
+        updateArrangerStatus(Arranger.running ? 'Sync Start off.' : 'Accompaniment ready.');
+      }
+      syncArrangerUI();
+    });
+
+    if (accToggleBtn) accToggleBtn.addEventListener('click', () => {
+      Arranger.accOn = !Arranger.accOn;
+      if (!Arranger.accOn) {
+        // also clear held accomp notes so they don't linger
+        Arranger.heldAccompMidis.clear();
+      }
+      updateArrangerStatus(Arranger.accOn ? 'Auto-accompaniment ON.' : 'Auto-accompaniment OFF (drums/metronome only).');
+      syncArrangerUI();
+    });
+
+    if (metronomeBtn) metronomeBtn.addEventListener('click', () => {
+      Arranger.metronome = !Arranger.metronome;
+      syncArrangerUI();
+    });
+
+    const sectionMap = {
+      introBtn: 'intro',
+      fillABtn: 'fillA',
+      mainABtn: 'mainA',
+      mainBBtn: 'mainB',
+      fillBBtn: 'fillB',
+      endingBtn: 'ending'
+    };
+    Object.entries(sectionMap).forEach(([id, section]) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener('click', () => {
+        setArrangerSection(section);
+        if (section === 'intro' || section === 'ending') {
+          if (!Arranger.running) startArranger(false);
+        }
+        updateArrangerStatus('Section: ' + section.replace(/([A-Z])/g, ' $1').trim() + (Arranger.nextSection ? ' (next: ' + Arranger.nextSection + ')' : ''));
+      });
+    });
+
+    if (arrangerStartBtn) arrangerStartBtn.addEventListener('click', toggleArrangerStart);
+    if (arrangerStopBtn) arrangerStopBtn.addEventListener('click', () => {
+      stopArranger(false);
+      updateArrangerStatus('Stopped.');
+    });
+
+    // Keep arranger tempo display in sync when BPM slider changes elsewhere
+    dom.bpmRange.addEventListener('input', () => {
+      const tempoEl = document.getElementById('arrangerTempoValue');
+      if (tempoEl) tempoEl.textContent = String(state.bpm);
+    });
+
     // Unlock audio on first gesture (mobile Safari etc.)
     const unlock = () => {
       AudioEngine.ensure();
@@ -3295,6 +4212,19 @@
       dom.displayChord.textContent = formatChordSymbol(defaultSong.progression[0].root, defaultSong.progression[0].type);
       dom.displayNotes.textContent = getChordNotesForDisplay(defaultSong.progression[0].root, defaultSong.progression[0].type).join('  ');
     }
+
+    // Arranger init
+    const styleSelect = document.getElementById('styleSelect');
+    if (styleSelect) styleSelect.value = Arranger.style;
+    const styleDef = getStyleDef();
+    if (styleDef && styleDef.bpm) {
+      setBpm(styleDef.bpm);
+    }
+    Arranger.accOn = true;
+    Arranger.syncStart = false;
+    Arranger.currentChord = { root: state.chordRoot, type: state.chordType };
+    syncArrangerUI();
+    updateArrangerStatus('Accompaniment ready — press <strong>Sync Start</strong> then play a chord in the lower keys, or press <strong>Start</strong>.');
 
     // On compact landscape screens (phones rotated sideways), start with controls
     // collapsed so the keyboard is immediately playable. The user can tap "Show controls".

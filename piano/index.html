@@ -348,6 +348,91 @@
           </div>
         </div>
 
+        <!-- ==================== ARRANGER ==================== -->
+        <div class="arranger" id="arrangerPanel">
+          <div class="arranger-row arranger-row-top">
+            <div class="arranger-group">
+              <span class="arranger-label">Style</span>
+              <select id="styleSelect" class="select select-sm arranger-select">
+                <option value="8beat">8-Beat Pop</option>
+                <option value="16beat" selected>16-Beat Pop</option>
+                <option value="rock">Rock</option>
+                <option value="ballad">Slow Ballad</option>
+                <option value="disco">Disco Dance</option>
+                <option value="bossa">Bossa Nova</option>
+                <option value="reggae">Reggae</option>
+                <option value="waltz">Waltz</option>
+                <option value="gospel">Gospel Shuffle</option>
+                <option value="country">Country</option>
+              </select>
+            </div>
+
+            <div class="arranger-group">
+              <span class="arranger-label">Tempo</span>
+              <div class="arranger-tempo">
+                <button class="btn-oct" id="tempoDown" type="button" aria-label="Tempo down">−</button>
+                <span class="arranger-tempo-value" id="arrangerTempoValue">120</span>
+                <button class="btn-oct" id="tempoUp" type="button" aria-label="Tempo up">+</button>
+              </div>
+            </div>
+
+            <div class="arranger-group">
+              <span class="arranger-label">Transpose</span>
+              <div class="arranger-tempo">
+                <button class="btn-oct" id="transposeDown" type="button" aria-label="Transpose down">−</button>
+                <span class="arranger-tempo-value" id="transposeValue">0</span>
+                <button class="btn-oct" id="transposeUp" type="button" aria-label="Transpose up">+</button>
+              </div>
+            </div>
+
+            <div class="arranger-group arranger-group-chord">
+              <span class="arranger-label">Accomp. chord</span>
+              <div class="arranger-chord-display" id="arrangerChordDisplay">—</div>
+            </div>
+
+            <div class="arranger-group arranger-group-buttons">
+              <button class="btn-arranger" id="syncStartBtn" type="button" aria-pressed="false" title="Start accompaniment when you play a chord in the lower keyboard">
+                <span class="btn-arranger-led"></span>
+                <span>Sync Start</span>
+              </button>
+              <button class="btn-arranger" id="accToggleBtn" type="button" aria-pressed="false" title="Auto-accompaniment on/off">
+                <span class="btn-arranger-led"></span>
+                <span>ACC On</span>
+              </button>
+              <button class="btn-arranger" id="metronomeBtn" type="button" aria-pressed="false" title="Metronome">
+                <span class="btn-arranger-led"></span>
+                <span>Metro</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="arranger-row arranger-row-bottom">
+            <div class="arranger-sections">
+              <button class="btn-section" id="introBtn" type="button" data-section="intro">Intro</button>
+              <button class="btn-section" id="fillABtn" type="button" data-section="fillA">Fill A</button>
+              <button class="btn-section is-active" id="mainABtn" type="button" data-section="mainA">Main A</button>
+              <button class="btn-section" id="mainBBtn" type="button" data-section="mainB">Main B</button>
+              <button class="btn-section" id="fillBBtn" type="button" data-section="fillB">Fill B</button>
+              <button class="btn-section" id="endingBtn" type="button" data-section="ending">Ending</button>
+            </div>
+
+            <div class="arranger-transport">
+              <button class="btn-start" id="arrangerStartBtn" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>
+                <span id="arrangerStartLabel">Start</span>
+              </button>
+              <button class="btn-arranger btn-arranger-stop" id="arrangerStopBtn" type="button">
+                <span class="btn-arranger-stop-icon" aria-hidden="true"></span>
+                <span>Stop</span>
+              </button>
+            </div>
+
+            <div class="arranger-hint">
+              <span id="arrangerStatus">Accompaniment ready — press <strong>Sync Start</strong> then play a chord in the lower keys, or press <strong>Start</strong>.</span>
+            </div>
+          </div>
+        </div>
+
         <div class="piano-stage">
           <div class="piano-cabinet">
             <div class="piano-lid">
