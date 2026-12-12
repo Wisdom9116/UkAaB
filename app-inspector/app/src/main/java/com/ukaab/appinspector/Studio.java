@@ -268,7 +268,7 @@ final class Studio {
         column.addView(console);
 
         // Hint strip
-        TextView hint = label("Tap a file to edit · changes preview instantly",
+        TextView hint = label("Tap a file to read or edit · Save restarts the preview",
                 11, 0xFF6A6C8C, Typeface.NORMAL);
         hint.setPadding(dp(16), dp(8), dp(16), dp(2));
         column.addView(hint);
