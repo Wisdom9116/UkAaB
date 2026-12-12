@@ -384,12 +384,23 @@ final class DexForge {
         }
 
         void run() {
-            parse();
-            if (!result.error.isEmpty()) return;
-            if (classes.isEmpty()) {
-                fail("There is no class yet. Start the file with: class Lcom/example/Fix;");
-                return;
+            try {
+                parse();
+                if (!result.error.isEmpty()) return;
+                if (classes.isEmpty()) {
+                    fail("There is no class yet. Start the file with: class Lcom/example/Fix;");
+                    return;
+                }
+                build();
+            } catch (Throwable slip) {
+                // A malformed line must never reach the caller as an exception: the screen that
+                // asked for the compile has nothing to catch it with.
+                fail("The compiler stopped on this file: " + slip.getClass().getSimpleName()
+                        + (slip.getMessage() == null ? "" : " · " + slip.getMessage()));
             }
+        }
+
+        private void build() {
             // Discover every descriptor and string first, so the id tables can be
             // sorted before any instruction index is baked into the output.
             discover();
@@ -473,8 +484,13 @@ final class DexForge {
                     current.superName = typeOf(line.substring(6));
                     continue;
                 }
+                if (lower.equals("implements")) {
+                    fail("Line " + number + ": name the interface after 'implements'.");
+                    return;
+                }
                 if (lower.startsWith("implements ")) {
-                    for (String piece : line.substring(11).split(",")) {
+                    String list = line.length() > 11 ? line.substring(11) : "";
+                    for (String piece : list.split(",")) {
                         if (!piece.trim().isEmpty()) current.interfaces.add(typeOf(piece));
                     }
                     continue;
@@ -750,7 +766,13 @@ final class DexForge {
         }
 
         Proto protoOf(Method method) {
-            return protoByKey.get(method.protoKey());
+            Proto proto = protoByKey.get(method.protoKey());
+            if (proto == null) {
+                // Cannot happen after indexIds(), but an id table entry without a proto would
+                // corrupt the file, so fail loudly instead of writing a half-built dex.
+                throw new IllegalStateException("no prototype for " + method.key());
+            }
+            return proto;
         }
 
         int type(String descriptor) {
@@ -878,6 +900,7 @@ final class DexForge {
         private Bytes out;
 
         private byte[] write() {
+            if (classes.isEmpty()) return null;
             out = new Bytes();
             int stringIdsOff = 112;
             int typeIdsOff = stringIdsOff + strings.size() * 4;
@@ -950,7 +973,9 @@ final class DexForge {
             if (!fields.isEmpty()) map.add(new int[]{0x0004, fields.size(), fieldIdsOff});
             map.add(new int[]{0x0005, methods.size(), methodIdsOff});
             map.add(new int[]{0x0006, classes.size(), classDefsOff});
-            map.add(new int[]{0x2000, classes.size(), classDataOffsets.get(0)});
+            if (!classDataOffsets.isEmpty()) {
+                map.add(new int[]{0x2000, classes.size(), classDataOffsets.get(0)});
+            }
             if (codeCount > 0) {
                 int firstCode = Integer.MAX_VALUE;
                 for (Method method : methods) {

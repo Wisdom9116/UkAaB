@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.8.1 (versionCode 12) |
+| Version | 1.8.2 (versionCode 13) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -316,7 +316,28 @@ data, change another app's compatibility switches, or read its logs. For those t
 bench opens the exact system screen that does it and says so, instead of showing a
 button that pretends.
 
-## Testing status
+## When something goes wrong
+
+The app now explains itself instead of closing:
+
+- **A card under the header** on the next launch: the exception, the first frames, and
+  **Copy the whole trace**. It stays until you clear it — no dialog to dismiss by accident.
+- **A bare crash screen** if the main screen itself cannot be built: one hard-coded
+  TextView that names the error and points at the trace. It uses no resources, so a
+  resource or layout problem cannot take it down as well.
+- **Startup is no longer all-or-nothing**: if building the list fails, the app shows what
+  broke and stays open rather than dying.
+- The trace is written to both shared preferences and a file, with `commit()` rather than
+  `apply()`, so it survives a process that dies immediately.
+
+### 1.8.2 — the app cannot close without saying why
+
+The report above, plus a compiler that can no longer throw: `compile()` guards parsing,
+indexing, assembly and writing, so a malformed line is a message on the compiler screen
+instead of an exception on a background thread. Fuzzed with 4,000 random sources and 33
+deliberately broken ones — no exception escapes, every case is a sentence. Also fixed a
+real one found this way: `implements` with nothing after it threw
+`StringIndexOutOfBoundsException`.
 
 ### 1.8.1 — fix: the fix and compiler buttons closed with a looper error
 

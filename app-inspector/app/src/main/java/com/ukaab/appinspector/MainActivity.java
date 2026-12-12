@@ -82,29 +82,143 @@ public final class MainActivity extends Activity {
         final Thread.UncaughtExceptionHandler previous =
                 Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            String trace = "";
             try {
-                java.io.StringWriter trace = new java.io.StringWriter();
-                error.printStackTrace(new java.io.PrintWriter(trace));
+                java.io.StringWriter writer = new java.io.StringWriter();
+                error.printStackTrace(new java.io.PrintWriter(writer));
+                trace = "Thread " + thread.getName() + "\n" + writer;
+                // Both stores: the app can always read its own files, and the file survives a
+                // process that dies before apply() reaches disk.
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("lastExit", "Thread " + thread.getName() + "\n" + trace)
+                        .putString("lastExit", trace)
                         .putLong("lastExitAt", System.currentTimeMillis())
-                        .apply();
+                        .commit();
+                java.io.File file = new java.io.File(getFilesDir(), "last-crash.txt");
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                    out.write((System.currentTimeMillis() + "\n" + trace)
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
             } catch (Throwable ignored) {
                 // Recording the crash must never mask it.
+            }
+            // A bare, hard-coded screen that says what happened — no shared preferences, no
+            // resources, no theme — so it works even when the rest of the app is what broke.
+            if (isUiThread()) {
+                try {
+                    showBareCrash(error);
+                } catch (Throwable ignored) {
+                    // Then fall through to the system dialog.
+                }
             }
             if (previous != null) previous.uncaughtException(thread, error);
         });
     }
 
+    /** The last-resort crash screen: one TextView, built without a single resource lookup. */
+    private void showBareCrash(Throwable error) {
+        TextView body = new TextView(this);
+        body.setText("App Inspector hit an error: " + error.getClass().getSimpleName()
+                + (error.getMessage() == null ? "" : "\n" + error.getMessage())
+                + "\n\nThe full trace is saved. Open the app again and tap \"Copy the whole "
+                + "trace\" at the top, then send it over.");
+        body.setTextSize(centerTextSize());
+        body.setTextColor(0xFFFFFFFF);
+        body.setPadding(barePad(), barePad(), barePad(), barePad());
+        body.setBackgroundColor(0xFF1B1E4B);
+        setContentView(body);
+    }
+
+    /** Text size without depending on a resource that might be the thing that is broken. */
+    private float centerTextSize() {
+        try {
+            return getResources().getDisplayMetrics().density * 15f;
+        } catch (Throwable ignored) {
+            return 42f;
+        }
+    }
+
+    private int barePad() {
+        try {
+            return Math.round(getResources().getDisplayMetrics().density * 20f);
+        } catch (Throwable ignored) {
+            return 56;
+        }
+    }
+
     /** Shows the trace from the last crash once, then clears it. */
+    /**
+     * Shows the last crash as a card under the header: title, the exception, the first few frames
+     * that belong to this app, and a Copy button. No dialog to dismiss, nothing to hunt for.
+     */
+    private void showCrashCard(String trace) {
+        if (crashCard == null) return;
+        crashTrace = trace;
+        crashCard.removeAllViews();
+        crashCard.setPadding(dp(16), dp(12), dp(16), dp(12));
+
+        TextView heading = text("App Inspector closed last time", 14, 0xFF7A1B14, Typeface.BOLD);
+        crashCard.addView(heading);
+
+        String[] lines = trace.split("\n");
+        StringBuilder summary = new StringBuilder();
+        int frames = 0;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (summary.length() == 0 && (trimmed.contains("Exception")
+                    || trimmed.contains("Error"))) {
+                summary.append(trimmed);
+            } else if (trimmed.startsWith("at ") && frames < 4) {
+                if (summary.length() > 0) summary.append('\n');
+                summary.append(trimmed);
+                frames++;
+            }
+        }
+        TextView detail = mono(summary.length() == 0 ? trace : summary.toString(), 11, 0xFF4A120C);
+        detail.setTextIsSelectable(true);
+        detail.setPadding(0, dp(6), 0, dp(8));
+        crashCard.addView(detail);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        TextView copyTrace = text("Copy the whole trace", 12, 0xFFFFFFFF, Typeface.BOLD);
+        copyTrace.setGravity(Gravity.CENTER);
+        copyTrace.setPadding(dp(14), dp(8), dp(14), dp(8));
+        copyTrace.setBackground(chip(this, 0xFF7A1B14, dp(12)));
+        copyTrace.setOnClickListener(v -> {
+            copy(trace);
+            Toast.makeText(this, "Trace copied — paste it in your message", Toast.LENGTH_LONG).show();
+        });
+        buttons.addView(copyTrace);
+        TextView clear = text("Clear", 12, 0xFF7A1B14, Typeface.BOLD);
+        clear.setGravity(Gravity.CENTER);
+        clear.setPadding(dp(14), dp(8), dp(14), dp(8));
+        clear.setBackground(chip(this, 0x00FFFFFF, dp(12)));
+        clear.setOnClickListener(v -> {
+            crashCard.setVisibility(View.GONE);
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .remove("lastExit").remove("lastExitAt").apply();
+            crashTrace = null;
+        });
+        LinearLayout.LayoutParams clearParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clearParams.leftMargin = dp(8);
+        buttons.addView(clear, clearParams);
+        crashCard.addView(buttons);
+        crashCard.setVisibility(View.VISIBLE);
+    }
+
     private void reportOwnLastExit() {
         try {
             final String trace = getSharedPreferences(PREFS, MODE_PRIVATE)
                     .getString("lastExit", null);
             if (trace == null || trace.isEmpty()) return;
+            // The card keeps showing it; the dialog is the short version for whoever is right here.
+            try {
+                showCrashCard(trace);
+            } catch (Throwable ignored) {
+                // A missing card is not worth a second crash; the dialog below still appears.
+            }
             long when = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("lastExitAt", 0);
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .remove("lastExit").remove("lastExitAt").apply();
             TextView body = mono(trace, 11, INK);
             body.setTextIsSelectable(true);
             body.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -121,6 +235,20 @@ public final class MainActivity extends Activity {
                     .show();
         } catch (Throwable ignored) {
             // A missing trace is not a problem worth a second crash.
+        }
+    }
+
+    /** Keeps the reason startup failed, so the next launch can show it. */
+    private void recordStartupFailure(Throwable broken) {
+        try {
+            java.io.StringWriter writer = new java.io.StringWriter();
+            broken.printStackTrace(new java.io.PrintWriter(writer));
+            String trace = "Thread main (startup)\n" + writer;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("lastExit", trace).putLong("lastExitAt", System.currentTimeMillis())
+                    .commit();
+        } catch (Throwable ignored) {
+            // Nothing more to do: the bare screen already explained it.
         }
     }
 
@@ -208,6 +336,10 @@ public final class MainActivity extends Activity {
     private String current;
     private Studio studio;
     private TextView licenceChip;
+    private LinearLayout crashCard;
+    private static final int HEADER_ID = 0x0F1E2D3C;
+    /** The trace of our own last crash, kept so the card and the dialog share one copy. */
+    private String crashTrace;
 
     @Override
     protected void onResume() {
@@ -217,15 +349,29 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        // Installed before anything else: if startup itself is what fails, the next launch must
+        // still have the trace to show.
         installCrashHandler();
+        super.onCreate(savedInstanceState);
         showSystem = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SYSTEM, false);
-        getWindow().setStatusBarColor(INK);
-        getWindow().setNavigationBarColor(PAPER);
+        try {
+            getWindow().setStatusBarColor(INK);
+            getWindow().setNavigationBarColor(PAPER);
+        } catch (Throwable ignored) {
+            // Cosmetic: a theme without these attributes must not stop the app from opening.
+        }
 
-        buildShell();
-        refreshLicence();
-        showList();
+        try {
+            buildShell();
+            refreshLicence();
+            showList();
+        } catch (Throwable broken) {
+            // Startup must not be all-or-nothing: say what broke, keep the app open, and let the
+            // person read the trace instead of watching it close.
+            showBareCrash(broken);
+            recordStartupFailure(broken);
+            return;
+        }
         reportOwnLastExit();
         loadApps();
         if (savedInstanceState != null) {
@@ -294,6 +440,14 @@ public final class MainActivity extends Activity {
         studio.setOnClickListener(v -> openStudio());
         chipRow.addView(studio, studioParams);
         header.addView(chipRow, chipRowParams);
+        header.setId(HEADER_ID);
+
+        // An unmissable, copyable trace of the last crash: the dialog can be dismissed (or never
+        // appear, if the app never got that far), this card stays until it is cleared.
+        crashCard = new LinearLayout(this);
+        crashCard.setOrientation(LinearLayout.VERTICAL);
+        crashCard.setVisibility(View.GONE);
+        crashCard.setBackgroundColor(0xFFFFEDEA);
 
         search = new EditText(this);
         search.setHint("Search name or package");
@@ -376,6 +530,8 @@ public final class MainActivity extends Activity {
         });
         controls.addView(sortSpinner);
         header.addView(controls, controlParams);
+        root.addView(crashCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
