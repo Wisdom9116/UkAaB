@@ -498,9 +498,15 @@ final class Studio {
 
     private final class FileRows extends android.widget.BaseAdapter {
         private final java.util.List<PackageFiles.Entry> entries;
+        private final boolean filtered;
 
         FileRows(java.util.List<PackageFiles.Entry> entries) {
+            this(entries, false);
+        }
+
+        FileRows(java.util.List<PackageFiles.Entry> entries, boolean filtered) {
             this.entries = entries;
+            this.filtered = filtered;
         }
 
         public int getCount() {
@@ -521,7 +527,19 @@ final class Studio {
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding(dp(16), dp(9), dp(16), dp(9));
             row.setBackgroundColor(MainActivity.CARD);
-            TextView name = label(entry.path, 13, MainActivity.INK, Typeface.BOLD);
+            TextView name;
+            if (filtered) {
+                String folder = FileSearch.folderOf(entry.path);
+                if (!folder.isEmpty()) {
+                    TextView where = label(folder, 10, MainActivity.MUTED, Typeface.NORMAL);
+                    where.setSingleLine(true);
+                    where.setEllipsize(android.text.TextUtils.TruncateAt.START);
+                    row.addView(where);
+                }
+                name = label(FileSearch.nameOf(entry.path), 13, MainActivity.INK, Typeface.BOLD);
+            } else {
+                name = label(entry.path, 13, MainActivity.INK, Typeface.BOLD);
+            }
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             row.addView(name);
@@ -565,6 +583,35 @@ final class Studio {
         bar.addView(back, size(dp(44), dp(44)));
         bar.addView(label("Files inside " + appLabel, 16, 0xFFFFFFFF, Typeface.BOLD), weight(1));
         column.addView(bar);
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(14), dp(10), dp(14), dp(4));
+
+        EditText find = new EditText(activity);
+        find.setHint("Find a file — name, folder, or *.ext");
+        find.setSingleLine(true);
+        find.setTextSize(14);
+        find.setTextColor(MainActivity.INK);
+        find.setHintTextColor(0xFF9A9CBB);
+        find.setBackground(MainActivity.chip(activity, 0xFFFFFFFF, dp(22)));
+        find.setPadding(dp(16), dp(9), dp(16), dp(9));
+        find.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        find.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        body.addView(find, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView status = label("Reading the APK…", 12, MainActivity.MUTED, Typeface.NORMAL);
+        status.setPadding(0, dp(8), 0, dp(6));
+        body.addView(status);
+
+        ScrollView rail = new ScrollView(activity);
+        rail.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(activity);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        rail.addView(chips);
+        body.addView(rail);
+        column.addView(body);
+
         ListView list = new ListView(activity);
         list.setDivider(null);
         column.addView(list, new LinearLayout.LayoutParams(
@@ -576,14 +623,77 @@ final class Studio {
             final PackageFiles.Result result = PackageFiles.list(activity, currentPackage);
             activity.runOnUiThread(() -> {
                 if (!result.error.isEmpty()) {
-                    toast(result.error);
+                    status.setText(result.error);
                     return;
                 }
-                list.setAdapter(new FileRows(result.entries));
-                list.setOnItemClickListener((parent, view, position, id) ->
-                        viewFile(result.entries.get(position)));
+                status.setText(result.entries.size() + " files · "
+                        + AppInfoLoader.size(result.apkBytes) + " APK");
+                final String[] query = {""};
+                final Runnable[] refresh = new Runnable[1];
+                refresh[0] = () -> {
+                    java.util.List<PackageFiles.Entry> shown =
+                            FileSearch.filter(result.entries, query[0]);
+                    boolean filtered = !query[0].trim().isEmpty();
+                    if (filtered) {
+                        status.setText(shown.isEmpty()
+                                ? "No file matches \"" + query[0].trim() + "\""
+                                : shown.size() + " of " + result.entries.size() + " files match");
+                    }
+                    list.setAdapter(new FileRows(shown, filtered));
+                    fillFindChips(chips, FileSearch.groups(shown), query[0], find, refresh[0]);
+                    list.setOnItemClickListener((parent, view, position, id) ->
+                            viewFile(shown.get(position)));
+                };
+                find.addTextChangedListener(new android.text.TextWatcher() {
+                    public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+                    }
+
+                    public void onTextChanged(CharSequence s, int a, int b, int c) {
+                    }
+
+                    public void afterTextChanged(android.text.Editable s) {
+                        query[0] = s.toString();
+                        refresh[0].run();
+                    }
+                });
+                refresh[0].run();
             });
         }, "studio-apk").start();
+    }
+
+    /** The quick filters under the Studio's search box: one per top-level folder. */
+    private void fillFindChips(LinearLayout chips, java.util.Map<String, Integer> groups,
+                               String query, EditText find, Runnable refresh) {
+        chips.removeAllViews();
+        if (!query.trim().isEmpty()) {
+            TextView active = label("✕  " + query.trim(), 12, 0xFFFFFFFF, Typeface.BOLD);
+            active.setPadding(dp(14), dp(7), dp(14), dp(7));
+            active.setBackground(MainActivity.chip(activity, MainActivity.TEAL, dp(18)));
+            active.setOnClickListener(v -> {
+                find.setText("");
+                refresh.run();
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.rightMargin = dp(8);
+            chips.addView(active, params);
+        }
+        for (java.util.Map.Entry<String, Integer> group : groups.entrySet()) {
+            if (groups.size() > 1 && group.getKey().equals("(top level)")) continue;
+            TextView chip = label(group.getKey() + "  " + group.getValue(), 12,
+                    MainActivity.INK, Typeface.BOLD);
+            chip.setSingleLine(true);
+            chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+            chip.setBackground(MainActivity.chip(activity, 0xFFEDEBFF, dp(18)));
+            chip.setOnClickListener(v -> {
+                find.setText(query.trim().isEmpty() ? group.getKey() : group.getKey() + "/");
+                refresh.run();
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.rightMargin = dp(8);
+            chips.addView(chip, params);
+        }
     }
 
     private void viewFile(PackageFiles.Entry entry) {

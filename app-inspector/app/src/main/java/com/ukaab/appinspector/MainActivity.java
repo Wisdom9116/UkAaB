@@ -17,6 +17,7 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.inputmethod.InputMethodManager;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1070,9 +1071,39 @@ public final class MainActivity extends Activity {
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16), dp(14), dp(16), dp(10));
+        body.setPadding(dp(16), dp(12), dp(16), dp(4));
+
+        // Search: a big APK has thousands of entries, so the way to a file is typing part of
+        // its name, not scrolling.
+        EditText search = new EditText(this);
+        search.setHint("Find a file — name, folder, or *.ext");
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setTextColor(INK);
+        search.setHintTextColor(0xFF9A9CBB);
+        search.setBackground(round(CARD, 22, 0));
+        search.setPadding(dp(16), dp(9), dp(16), dp(9));
+        search.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        body.addView(search, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         TextView status = text("Reading the APK…", 13, MUTED, Typeface.NORMAL);
+        status.setPadding(0, dp(10), 0, dp(6));
         body.addView(status);
+
+        // Quick filters: the buckets that hold most of the files.
+        ScrollView rail = new ScrollView(this);
+        rail.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setPadding(0, 0, 0, dp(2));
+        rail.addView(chips);
+        LinearLayout.LayoutParams railParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        body.addView(rail, railParams);
+
         column.addView(body);
         ListView files = new ListView(this);
         files.setDivider(null);
@@ -1096,21 +1127,104 @@ public final class MainActivity extends Activity {
                     status.setText("This APK has no browsable assets or classes.");
                     return;
                 }
-                status.setText(result.entries.size() + " files · " +
+                String total = result.entries.size() + " files · " +
                         AppInfoLoader.size(result.apkBytes) + " APK" +
-                        (result.dexCount > 0 ? " · " + result.dexCount + " dex" : ""));
-                files.setAdapter(new FilesAdapter(result.entries));
-                files.setOnItemClickListener((parent, view, position, id) ->
-                        openFile(app, result.entries.get(position)));
+                        (result.dexCount > 0 ? " · " + result.dexCount + " dex" : "");
+                final String[] query = {""};
+                final android.widget.BaseAdapter[] adapter = new android.widget.BaseAdapter[1];
+                final Runnable[] refresh = new Runnable[1];
+
+                refresh[0] = () -> {
+                    java.util.List<PackageFiles.Entry> shown =
+                            FileSearch.filter(result.entries, query[0]);
+                    int count = shown.size();
+                    boolean filtered = !query[0].trim().isEmpty();
+                    status.setText(filtered
+                            ? count + " of " + result.entries.size() + " files match"
+                            : total);
+                    if (filtered && count == 0) {
+                        status.setText("No file matches \"" + query[0].trim()
+                                + "\". Try part of a name, a folder, or *.png");
+                    }
+                    adapter[0] = new FilesAdapter(shown, filtered);
+                    files.setAdapter(adapter[0]);
+                    fillChips(chips, FileSearch.groups(shown), query[0], search, refresh[0]);
+                    files.setOnItemClickListener((parent, view, position, id) ->
+                            openFile(app, shown.get(position)));
+                };
+
+                search.addTextChangedListener(new TextWatcher() {
+                    public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+                    }
+
+                    public void onTextChanged(CharSequence s, int a, int b, int c) {
+                    }
+
+                    public void afterTextChanged(Editable s) {
+                        query[0] = s.toString();
+                        refresh[0].run();
+                    }
+                });
+                search.setOnEditorActionListener((v, action, event) -> {
+                    ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                            .hideSoftInputFromWindow(v.getWindowToken(), 0);
+                    v.clearFocus();
+                    return true;
+                });
+                refresh[0].run();
             });
         });
     }
 
+    /**
+     * The quick filters under the search box: each top-level folder with how many files are in
+     * it, plus a chip for the current filter so it can be removed.
+     */
+    private void fillChips(LinearLayout chips, java.util.Map<String, Integer> groups,
+                           String query, EditText search, Runnable refresh) {
+        chips.removeAllViews();
+        if (!query.trim().isEmpty()) {
+            TextView active = text("✕  " + query.trim(), 12, 0xFFFFFFFF, Typeface.BOLD);
+            active.setPadding(dp(14), dp(7), dp(14), dp(7));
+            active.setBackground(chip(this, TEAL, dp(18)));
+            active.setOnClickListener(v -> {
+                search.setText("");
+                refresh.run();
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.rightMargin = dp(8);
+            chips.addView(active, params);
+        }
+        for (java.util.Map.Entry<String, Integer> group : groups.entrySet()) {
+            if (groups.size() > 1 && group.getKey().equals("(top level)")) continue;
+            TextView chip = text(group.getKey() + "  " + group.getValue(), 12, INK,
+                    Typeface.BOLD);
+            chip.setSingleLine(true);
+            chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+            chip.setBackground(chip(this, 0xFFEDEBFF, dp(18)));
+            chip.setOnClickListener(v -> {
+                search.setText(query.trim().isEmpty() ? group.getKey() : group.getKey() + "/");
+                refresh.run();
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.rightMargin = dp(8);
+            chips.addView(chip, params);
+        }
+    }
+
     private final class FilesAdapter extends BaseAdapter {
         private final java.util.List<PackageFiles.Entry> entries;
+        private final boolean filtered;
 
         FilesAdapter(java.util.List<PackageFiles.Entry> entries) {
+            this(entries, false);
+        }
+
+        FilesAdapter(java.util.List<PackageFiles.Entry> entries, boolean filtered) {
             this.entries = entries;
+            this.filtered = filtered;
         }
 
         public int getCount() {
@@ -1131,7 +1245,21 @@ public final class MainActivity extends Activity {
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding(dp(16), dp(10), dp(16), dp(10));
             row.setBackgroundColor(CARD);
-            TextView name = text(entry.path, 13, INK, Typeface.BOLD);
+            TextView name;
+            if (filtered) {
+                // While searching, lead with the file name: that is what was typed. The folder
+                // sits above it so two files with the same name are still tellable apart.
+                String folder = FileSearch.folderOf(entry.path);
+                if (!folder.isEmpty()) {
+                    TextView where = text(folder, 10, MUTED, Typeface.NORMAL);
+                    where.setSingleLine(true);
+                    where.setEllipsize(android.text.TextUtils.TruncateAt.START);
+                    row.addView(where);
+                }
+                name = text(FileSearch.nameOf(entry.path), 13, INK, Typeface.BOLD);
+            } else {
+                name = text(entry.path, 13, INK, Typeface.BOLD);
+            }
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             row.addView(name);

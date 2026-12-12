@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.8.2 (versionCode 13) |
+| Version | 1.9.0 (versionCode 14) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -316,6 +316,27 @@ data, change another app's compatibility switches, or read its logs. For those t
 bench opens the exact system screen that does it and says so, instead of showing a
 button that pretends.
 
+## Finding a file in a big APK
+
+An APK with thousands of entries used to mean scrolling. Both file browsers — **Files
+inside this app** and the Studio's file list — now open with a search box, a count of what
+is showing, and quick filters.
+
+| You type | You get |
+| --- | --- |
+| `game` | anything with "game" in the path, case-insensitively |
+| `assets js` | the two words anywhere, in any order (`assets/js/game.js`, `assets/js/engine.js`) |
+| `*.png` or `.png` | everything ending in `.png` |
+| `ext:so` | the same, spelled out — native libraries |
+| `classes` | `classes.dex`, `classes2.dex` — an exact name ranks above a partial one |
+| `lib/arm64` | a folder, matched as part of the path |
+
+Under the box are the folders the match is in, with counts (`assets 6`, `lib 3`), so one tap
+narrows to a folder; the active filter shows as a chip you can tap to clear. While a search
+is on, each row leads with the file name and shows its folder above it, so two
+`libgame.so` files are still tellable apart. Matches are ranked: exact name, then name
+prefix, then name, then folder, then path.
+
 ## When something goes wrong
 
 The app now explains itself instead of closing:
@@ -329,6 +350,13 @@ The app now explains itself instead of closing:
   broke and stays open rather than dying.
 - The trace is written to both shared preferences and a file, with `commit()` rather than
   `apply()`, so it survives a process that dies immediately.
+
+### 1.9.0 — find any file without scrolling
+
+Search, counts, folder chips and ranking in both file lists, in one shared helper
+(`FileSearch`) so the two screens behave identically. Verified against a realistic APK
+listing: free text, multi-word, `*.ext`, `.ext`, `ext:`, exact names, folder paths,
+no-match and grouping all return the right files in the right order.
 
 ### 1.8.2 — the app cannot close without saying why
 
