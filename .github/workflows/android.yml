@@ -182,9 +182,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create voice-local-v0.1.1 \
+          gh release create voice-local-v0.1.2 \
             voice-access-android/app/build/outputs/apk/debug/app-debug.apk \
             --target "$GITHUB_SHA" \
-            --title "Voice Local Android 0.1.1" \
+            --title "Voice Local Android 0.1.2" \
             --notes "Installable debug preview. Requires Android 13+ with on-device English speech recognition. Enable the Voice Local accessibility service and microphone permission during setup. Not a Google Voice Access release." \
             --prerelease

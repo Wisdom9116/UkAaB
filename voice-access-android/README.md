@@ -15,7 +15,7 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 ## First run
 
 1. Install and open Voice Local on an Android 13+ device with an on-device recognition service.
-2. Tap **Prepare offline English**. Android 13+ devices ask their installed speech provider to download the English (US) recognition model. The first download needs internet; model availability is provider/device dependent.
+2. If the app reports no on-device speech service, tap **Install speech service** to open Google Play for **Speech Recognition & Synthesis**. Install/update it, return to Voice Local, then tap **Prepare offline English**. The first model download needs internet; availability is provider/device dependent.
 3. Enable **Voice Local phone controls** under Android Accessibility settings. This is required for system navigation and accessible on-screen controls.
 4. Grant microphone permission and tap **Start listening**. Android shows an ongoing notification; use its **Stop** action to end the microphone session.
 5. Grant camera permission if you want flashlight commands.

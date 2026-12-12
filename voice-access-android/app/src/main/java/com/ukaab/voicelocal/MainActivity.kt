@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var body: LinearLayout
     private lateinit var accessibilityStatus: TextView
     private lateinit var speechStatus: TextView
+    private lateinit var speechButton: Button
     private lateinit var listenButton: Button
     private var modelRecognizer: SpeechRecognizer? = null
     private val green = Color.rgb(96, 224, 155)
@@ -97,8 +99,9 @@ class MainActivity : Activity() {
         speechCard.addView(label("OFFLINE SPEECH", 10f, green, true))
         speechStatus = label("Checking this device’s on-device speech engine…", 14f, white, true).apply { setPadding(0, dp(12), 0, dp(10)) }
         speechCard.addView(speechStatus)
-        speechCard.addView(label("The app requests Android’s local recognition engine. If no English model is installed, Android may need an internet connection once to download it.", 12f, muted, false).apply { setLineSpacing(dp(3).toFloat(), 1f) })
-        speechCard.addView(actionButton("Prepare offline English") { prepareOfflineSpeech() }.apply { setMargins(top = 14) })
+        speechCard.addView(label("Voice recognition needs an Android on-device speech service and an English model. Install the speech service once, then download English while online.", 12f, muted, false).apply { setLineSpacing(dp(3).toFloat(), 1f) })
+        speechButton = actionButton("Prepare offline English") { prepareOfflineSpeech() }.apply { setMargins(top = 14) }
+        speechCard.addView(speechButton)
         body.addView(speechCard)
 
         val controlsTitle = label("YOUR VOICE SHORTCUTS", 10f, green, true).apply { setPadding(0, dp(26), 0, dp(12)) }
@@ -151,8 +154,10 @@ class MainActivity : Activity() {
 
     private fun prepareOfflineSpeech() {
         if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            speechStatus.text = "No on-device recognition service is available on this device."
-            Toast.makeText(this, "Check Android speech services and offline language downloads.", Toast.LENGTH_LONG).show()
+            speechStatus.text = "No on-device speech service found. Install or update Speech Recognition & Synthesis from Google, then return here."
+            speechButton.text = "Install speech service"
+            Toast.makeText(this, "Opening Play Store for the on-device speech service.", Toast.LENGTH_LONG).show()
+            openSpeechServiceListing()
             return
         }
         try {
@@ -193,6 +198,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun openSpeechServiceListing() {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.tts"))
+        try {
+            startActivity(market)
+        } catch (_: Exception) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.tts")))
+        }
+    }
+
     private fun requestCameraPermission() {
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "Camera permission is already allowed.", Toast.LENGTH_SHORT).show()
@@ -219,8 +233,9 @@ class MainActivity : Activity() {
         accessibilityStatus.setTextColor(if (enabled) green else white)
         if (Build.VERSION.SDK_INT >= 33) {
             val available = SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-            speechStatus.text = if (available) "On-device speech recognition is available" else "On-device speech recognition is unavailable"
+            speechStatus.text = if (available) "On-device speech service found. Prepare the English model below." else "No on-device speech service found. Install Google Speech Recognition & Synthesis."
             speechStatus.setTextColor(if (available) green else white)
+            speechButton.text = if (available) "Prepare offline English" else "Install speech service"
         }
     }
 
