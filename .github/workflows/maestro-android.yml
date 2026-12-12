@@ -124,4 +124,9 @@ jobs:
           git config user.email "build@users.noreply.github.com"
           git add downloads/maestro-piano-${VER}.apk downloads/maestro-piano-latest.apk
           git commit -m "android: publish Maestro Piano APK ${VER}" || echo "nothing to commit"
-          git push || echo "push skipped"
+          # Push back to the working branch (handles detached HEAD from tag builds)
+          TARGET_BRANCH="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TARGET_BRANCH="arena/6a3994f3-ukaab"
+          fi
+          git push origin HEAD:refs/heads/${TARGET_BRANCH} || echo "push skipped"
