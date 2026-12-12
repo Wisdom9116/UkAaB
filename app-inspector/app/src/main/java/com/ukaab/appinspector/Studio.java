@@ -22,6 +22,7 @@ import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -54,8 +55,12 @@ final class Studio {
     };
 
     private final Activity activity;
-    private final File root;
-    private final File settings;
+    private File root;
+    private File settings;
+    private String packageName = "com.ukaab.bubbleskies";
+    /** Which app the APK file browser reads; null means the bundled game. */
+    private String currentPackage;
+    private String appLabel = "Bubble Skies";
 
     Studio(Activity activity) {
         this.activity = activity;
@@ -144,6 +149,10 @@ final class Studio {
     }
 
     private String title() {
+        if (packageName != null) {
+            String custom = read(new File(settings, SETTING_TITLE + "-" + packageName)).trim();
+            return custom.isEmpty() ? appLabel : custom;
+        }
         String custom = read(new File(settings, SETTING_TITLE)).trim();
         return custom.isEmpty() ? "Bubble Skies" : custom;
     }
@@ -177,7 +186,8 @@ final class Studio {
     // ------------------------------------------------------------------- UI
 
     void open() {
-        hydrate();
+        if (packageName == null) hydrate();
+        boolean isWeb = new File(root, "index.html").isFile();
         FrameLayout screen = new FrameLayout(activity);
         screen.setBackgroundColor(MainActivity.PAPER);
         LinearLayout column = new LinearLayout(activity);
@@ -193,7 +203,10 @@ final class Studio {
         back.setContentDescription("Back");
         back.setOnClickListener(v -> activity.onBackPressed());
         bar.addView(back, size(dp(44), dp(44)));
-        TextView heading = label("Game Studio", 18, 0xFFFFFFFF, Typeface.BOLD);
+        TextView heading = label(packageName == null ? "Game Studio" : "Studio · " + appLabel,
+                17, 0xFFFFFFFF, Typeface.BOLD);
+        heading.setSingleLine(true);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(heading, weight(1));
         TextView export = label("Export", 14, 0xFF9BE7E2, Typeface.BOLD);
         export.setPadding(dp(12), dp(10), dp(6), dp(10));
@@ -225,6 +238,7 @@ final class Studio {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         applyParams.leftMargin = dp(8);
         rename.addView(apply, applyParams);
+        rename.setVisibility(isWeb ? View.VISIBLE : View.GONE);
         column.addView(rename);
 
         // Web preview
@@ -252,7 +266,8 @@ final class Studio {
                 return true;
             }
         });
-        previewBox.addView(web);
+        View files = nativeFiles();
+        previewBox.addView(isWeb ? web : files);
         previewBox.setClipChildren(true);
         column.addView(previewBox, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -267,7 +282,9 @@ final class Studio {
         column.addView(console);
 
         // Hint strip
-        TextView hint = label("Tap a file to read or edit · Save restarts the preview",
+        TextView hint = label(isWeb
+                        ? "Tap a file to read or edit · Save restarts the preview"
+                        : "No web assets in this app · browse its APK files below",
                 11, 0xFF6A6C8C, Typeface.NORMAL);
         hint.setPadding(dp(16), dp(8), dp(16), dp(2));
         column.addView(hint);
@@ -277,14 +294,18 @@ final class Studio {
         rail.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(activity);
         chips.setPadding(dp(12), dp(6), dp(12), dp(10));
-        for (String name : EDITABLE) {
+        final String[] editable = isWeb ? (packageName == null ? EDITABLE : webFiles()) : new String[0];
+        for (String name : (editable.length == 0 ? new String[]{"Files inside " + appLabel} : editable)) {
             TextView chip = label(name, 13, MainActivity.INK, Typeface.BOLD);
             chip.setPadding(dp(14), dp(9), dp(14), dp(9));
             chip.setBackground(MainActivity.chip(activity, 0xFFEDEBFF, dp(18)));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             params.rightMargin = dp(8);
-            chip.setOnClickListener(v -> edit(name, () -> reload(web)));
+            chip.setOnClickListener(v -> {
+                if (editable.length == 0) openApkFiles();
+                else edit(name, () -> reload(web));
+            });
             chips.addView(chip, params);
         }
         rail.addView(chips);
@@ -293,11 +314,19 @@ final class Studio {
         // Bottom actions
         LinearLayout actions = new LinearLayout(activity);
         actions.setPadding(dp(12), 0, dp(12), dp(12));
-        actions.addView(action("Run", MainActivity.TEAL, () -> reload(web)), weight(1));
-        actions.addView(action("Save copy", MainActivity.INK, this::saveCopy),
-                withMargin(weight(1), 8));
-        actions.addView(action("Reset", 0xFFEDEBFF, this::confirmReset, MainActivity.INK),
-                withMargin(weight(1), 8));
+        if (isWeb) {
+            actions.addView(action("Run", MainActivity.TEAL, () -> reload(web)), weight(1));
+            actions.addView(action("Save copy", MainActivity.INK, this::saveCopy),
+                    withMargin(weight(1), 8));
+            actions.addView(action("Export", 0xFFEDEBFF, this::export, MainActivity.INK),
+                    withMargin(weight(1), 8));
+        } else {
+            actions.addView(action("APK files", MainActivity.INK, this::openApkFiles), weight(1));
+            actions.addView(action("Reset", 0xFFEDEBFF, this::confirmReset, MainActivity.INK),
+                    withMargin(weight(1), 8));
+            actions.addView(action("Back", MainActivity.TEAL, () -> activity.onBackPressed()),
+                    withMargin(weight(1), 8));
+        }
         column.addView(actions);
 
         screen.addView(column);
@@ -342,66 +371,264 @@ final class Studio {
     private boolean leaving;
 
     /**
-     * Replaces the working copy with another installed app's web assets, so a
-     * WebView-based app (anything shipping index.html in assets/) can be opened,
-     * read and edited here too. Returns false when there is nothing to import.
+     * Opens an installed app in the Studio. Its web assets (if any) are copied
+     * into a per-package working folder; native apps simply show the files
+     * inside their APK, which can be read and copied. Never refuses to open.
      */
-    boolean importFrom(String packageName, String label) {
-        hydrate();
-        String apk = PackageFiles.apkPath(activity, packageName);
-        if (apk.isEmpty()) {
-            toast("This phone does not let other apps read " + label + "'s APK");
-            return false;
+    void open(String packageName, String label) {
+        this.packageName = "com.ukaab.bubbleskies".equals(packageName) ? null : packageName;
+        currentPackage = this.packageName;
+        this.appLabel = this.packageName == null ? "Bubble Skies" : label;
+        if (this.packageName != null) {
+            File copy = new File(activity.getCacheDir(), "studio-" + packageName);
+            if (!new File(copy, ".done").exists()) {
+                deleteTree(copy);
+                importWebAssets(this.packageName, copy);
+                write(new File(copy, ".done"), "1");
+            }
+            this.root = copy;
+            this.settings = new File(activity.getCacheDir(), "studio-settings");
         }
-        int copied = 0;
-        boolean hasIndex = false;
+        open();
+    }
+
+    private void importWebAssets(String packageName, File target) {
+        String apk = PackageFiles.apkPath(activity, packageName);
+        if (apk.isEmpty()) return;
+        target.mkdirs();
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new java.io.File(apk))) {
             java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
                 java.util.zip.ZipEntry entry = entries.nextElement();
                 String name = entry.getName();
-                if (entry.isDirectory() || !isWebAsset(name)) continue;
-                // The app's assets root becomes the working root.
+                if (entry.isDirectory() || !name.startsWith("assets/")) continue;
                 String relative = name.substring("assets/".length());
-                if (relative.equals("index.html")) hasIndex = true;
-                File target = new File(root, relative);
-                File parent = target.getParentFile();
+                if (!safe(relative) || !isWebAsset(relative)) continue;
+                File out = new File(target, relative);
+                File parent = out.getParentFile();
                 if (parent != null) parent.mkdirs();
                 try (InputStream in = zip.getInputStream(entry);
-                     FileOutputStream out = new FileOutputStream(target)) {
+                     FileOutputStream sink = new FileOutputStream(out)) {
                     byte[] buffer = new byte[16 * 1024];
                     int read;
-                    while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+                    while ((read = in.read(buffer)) > 0) sink.write(buffer, 0, read);
                 }
-                copied++;
             }
-        } catch (IOException | RuntimeException error) {
-            toast("Import failed: " + error.getMessage());
-            return false;
+        } catch (IOException | RuntimeException ignored) {
+            // A locked APK still opens, just with no imported web files.
         }
-        if (!hasIndex) {
-            toast(label + " is not a web app: its assets have no index.html");
-            return false;
-        }
-        if (copied == 0) {
-            toast(label + " does not bundle a web app (no assets/index.html)");
-            return false;
-        }
-        write(new File(settings, SETTING_NAME), label);
-        write(new File(settings, SETTING_TITLE), label);
-        toast("Imported " + copied + " files from " + label);
-        return true;
     }
 
-    /** Text files inside assets/, plus anything a web page would load. */
+    private static boolean safe(String path) {
+        return !path.contains("..") && !path.startsWith("/");
+    }
+
+    /** Files a web page would load: HTML, scripts, styles, fonts and images. */
     private static boolean isWebAsset(String name) {
-        if (!name.startsWith("assets/")) return false;
         String lower = name.toLowerCase(java.util.Locale.ROOT);
         return lower.endsWith(".html") || lower.endsWith(".js") || lower.endsWith(".css")
                 || lower.endsWith(".json") || lower.endsWith(".svg") || lower.endsWith(".txt")
                 || lower.endsWith(".webp") || lower.endsWith(".png") || lower.endsWith(".jpg")
                 || lower.endsWith(".jpeg") || lower.endsWith(".gif") || lower.endsWith(".woff")
                 || lower.endsWith(".woff2") || lower.endsWith(".ttf");
+    }
+
+    /** Names of the imported web files, largest first so index.html leads. */
+    private String[] webFiles() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        collect(root, "", names);
+        names.sort((a, b) -> a.indexOf('/') - b.indexOf('/'));
+        return names.toArray(new String[0]);
+    }
+
+    private void collect(File dir, String prefix, java.util.List<String> out) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (file.getName().startsWith(".")) continue;
+            String path = prefix + file.getName();
+            if (file.isDirectory()) collect(file, path + "/", out);
+            else out.add(path);
+        }
+    }
+
+    /** What a native app shows instead of a preview: its files, as a list. */
+    private View nativeFiles() {
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(MainActivity.PAPER);
+        TextView title = label("Files inside " + appLabel, 16, MainActivity.INK, Typeface.BOLD);
+        title.setPadding(dp(16), dp(14), dp(16), dp(4));
+        box.addView(title);
+        TextView sub = label("Tap a file to read it. Native apps ship compiled code, so " +
+                "these are read-only.", 12, MainActivity.MUTED, Typeface.NORMAL);
+        sub.setPadding(dp(16), 0, dp(16), dp(8));
+        box.addView(sub);
+        ListView list = new ListView(activity);
+        list.setDivider(null);
+        list.setDividerHeight(0);
+        box.addView(list, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        TextView empty = label(currentPackage == null ? "" : "Reading the APK…",
+                13, MainActivity.MUTED, Typeface.NORMAL);
+        empty.setPadding(dp(16), dp(12), dp(16), dp(12));
+        box.addView(empty);
+        if (currentPackage == null) return box;
+        new Thread(() -> {
+            final PackageFiles.Result result = PackageFiles.list(activity, currentPackage);
+            activity.runOnUiThread(() -> {
+                if (!result.error.isEmpty()) {
+                    empty.setText(result.error);
+                    return;
+                }
+                if (result.entries.isEmpty()) {
+                empty.setText("This APK has no browsable assets, resources or classes.");
+            } else {
+                empty.setText(result.entries.size() + " files · "
+                        + AppInfoLoader.size(result.apkBytes) + " APK");
+            }
+                list.setAdapter(new FileRows(result.entries));
+                list.setOnItemClickListener((parent, view, position, id) ->
+                        viewFile(result.entries.get(position)));
+            });
+        }, "studio-files").start();
+        return box;
+    }
+
+    private final class FileRows extends android.widget.BaseAdapter {
+        private final java.util.List<PackageFiles.Entry> entries;
+
+        FileRows(java.util.List<PackageFiles.Entry> entries) {
+            this.entries = entries;
+        }
+
+        public int getCount() {
+            return entries.size();
+        }
+
+        public Object getItem(int position) {
+            return entries.get(position);
+        }
+
+        public long getItemId(int position) {
+            return position;
+        }
+
+        public View getView(int position, View convert, ViewGroup parent) {
+            PackageFiles.Entry entry = entries.get(position);
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(dp(16), dp(9), dp(16), dp(9));
+            row.setBackgroundColor(MainActivity.CARD);
+            TextView name = label(entry.path, 13, MainActivity.INK, Typeface.BOLD);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            row.addView(name);
+            row.addView(label(AppInfoLoader.size(entry.size) + (entry.compiled
+                    ? "  ·  bytecode" : ""), 11, MainActivity.MUTED, Typeface.NORMAL));
+            LinearLayout wrap = new LinearLayout(activity);
+            wrap.setPadding(dp(8), dp(2), dp(8), dp(2));
+            wrap.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return wrap;
+        }
+    }
+
+    private void openApkFiles() {
+        // Always available: the app's APK, or the bundled game's own files.
+        if (currentPackage == null) {
+            toast("Bundled game files are the chips below");
+            return;
+        }
+        viewFileList();
+    }
+
+    private void viewFileList() {
+        if (currentPackage == null) {
+            toast("This is the bundled game; edit its files with the chips below.");
+            return;
+        }
+        FrameLayout screen = new FrameLayout(activity);
+        screen.setBackgroundColor(MainActivity.PAPER);
+        LinearLayout column = new LinearLayout(activity);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(MainActivity.INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = label("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, size(dp(44), dp(44)));
+        bar.addView(label("Files inside " + appLabel, 16, 0xFFFFFFFF, Typeface.BOLD), weight(1));
+        column.addView(bar);
+        ListView list = new ListView(activity);
+        list.setDivider(null);
+        column.addView(list, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        screen.addView(column);
+        ((MainActivity) activity).overlay(screen, null);
+        back.setOnClickListener(v -> activity.onBackPressed());
+        new Thread(() -> {
+            final PackageFiles.Result result = PackageFiles.list(activity, currentPackage);
+            activity.runOnUiThread(() -> {
+                if (!result.error.isEmpty()) {
+                    toast(result.error);
+                    return;
+                }
+                list.setAdapter(new FileRows(result.entries));
+                list.setOnItemClickListener((parent, view, position, id) ->
+                        viewFile(result.entries.get(position)));
+            });
+        }, "studio-apk").start();
+    }
+
+    private void viewFile(PackageFiles.Entry entry) {
+        FrameLayout screen = new FrameLayout(activity);
+        screen.setBackgroundColor(MainActivity.PAPER);
+        LinearLayout column = new LinearLayout(activity);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(MainActivity.INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = label("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, size(dp(44), dp(44)));
+        TextView title = label(entry.path, 14, 0xFFFFFFFF, Typeface.BOLD);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        bar.addView(title, weight(1));
+        column.addView(bar);
+        TextView body = label("Reading…", 11, MainActivity.INK, Typeface.NORMAL);
+        body.setTypeface(Typeface.MONOSPACE);
+        body.setTextIsSelectable(true);
+        body.setPadding(dp(12), dp(12), dp(12), dp(24));
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(body);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        TextView copy = action("Copy text", MainActivity.TEAL, () -> {
+            android.content.ClipboardManager clipboard =
+                    (android.content.ClipboardManager) activity
+                            .getSystemService(Activity.CLIPBOARD_SERVICE);
+            if (clipboard != null) clipboard.setPrimaryClip(
+                    android.content.ClipData.newPlainText(entry.path, body.getText()));
+            toast("Copied");
+        });
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setPadding(dp(12), 8, dp(12), 12);
+        actions.addView(copy, weight(1));
+        column.addView(actions);
+        screen.addView(column);
+        ((MainActivity) activity).overlay(screen, null);
+        back.setOnClickListener(v -> activity.onBackPressed());
+        new Thread(() -> {
+            final PackageFiles.Content content = PackageFiles.read(activity, currentPackage, entry.path);
+            activity.runOnUiThread(() -> body.setText(content.note.isEmpty()
+                    ? content.text : content.note + "\n\n" + content.text));
+        }, "studio-file").start();
     }
 
     private void reload(WebView web) {
@@ -538,8 +765,7 @@ final class Studio {
             if (copy.exists()) deleteTree(copy);
             copy.mkdirs();
             copyInto(root, copy);
-            write(new File(copy, "index.html"), renamedIndex(read(file("index.html"))));
-            write(new File(copy, ".studio/" + SETTING_TITLE), title());
+            bakeName(copy);
             toast("Saved a copy in " + copy.getAbsolutePath());
         } catch (RuntimeException error) {
             toast("Could not save the copy: " + error.getMessage());
@@ -562,6 +788,19 @@ final class Studio {
                 }
             }
         }
+    }
+
+    /** Writes the chosen name into a copied tree so it opens renamed offline. */
+    private void bakeName(File folder) {
+        for (String name : new String[]{"index.html", "www/index.html"}) {
+            File page = new File(folder, name);
+            if (page.isFile()) write(page, renamedIndex(read(page)));
+        }
+        write(new File(folder, "README.txt"),
+                "Exported from App Inspector Studio.\n\nName: " + title() + "\nSource: "
+                        + appLabel + (packageName == null ? "" : " (" + packageName + ")")
+                        + "\n\nServe this folder over HTTP (python3 -m http.server) and open "
+                        + "index.html — browsers block ES modules from file:// URLs.\n");
     }
 
     /** Injects the chosen name so an exported copy opens with it even offline. */

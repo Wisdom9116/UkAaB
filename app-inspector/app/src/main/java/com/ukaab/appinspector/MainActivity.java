@@ -477,7 +477,7 @@ public final class MainActivity extends Activity {
         files.setOnClickListener(v -> openFiles(app));
         body.addView(files, filesParams);
 
-        TextView studio = text("Open its web app in the Studio", 15, 0xFF0E2422, Typeface.BOLD);
+        TextView studio = text("Open this app in the Studio", 15, 0xFF0E2422, Typeface.BOLD);
         studio.setGravity(Gravity.CENTER);
         studio.setPadding(0, dp(13), 0, dp(13));
         studio.setBackground(chip(this, 0xFF9BE7E2, dp(16)));
@@ -486,9 +486,9 @@ public final class MainActivity extends Activity {
         studioParams.topMargin = dp(8);
         studio.setOnClickListener(v -> openInStudio(app));
         body.addView(studio, studioParams);
-        note(body, "Apps built with a WebView (they ship an index.html) can be edited and " +
-                "re-run in the Studio. Native apps can be read file by file, but their " +
-                "compiled code cannot be rebuilt into a working app on the phone.");
+        note(body, "Web apps (anything shipping an index.html) are imported so you can edit, " +
+                "rename and export them. Native apps open in the Studio too — you can read " +
+                "and copy their files, but compiled code cannot be rebuilt on the phone.");
 
         section(body, "Compatibility");
         row(body, "Target SDK", Report.sdk(app.targetSdk));
@@ -810,10 +810,12 @@ public final class MainActivity extends Activity {
 
     /** Imports another app's web assets into the Studio and opens it. */
     private void openInStudio(AppInfoLoader.Item app) {
-        Toast.makeText(this, "Importing " + app.label + "…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Opening " + app.label + " in the Studio…", Toast.LENGTH_SHORT).show();
         try {
             studio = new Studio(this);
-            if (studio.importFrom(app.packageName, app.label)) studio.open();
+            // Always opens: web apps are imported for editing, native apps show
+            // the files inside their APK.
+            studio.open(app.packageName, app.label);
         } catch (Throwable error) {
             showError(error);
         }

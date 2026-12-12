@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.1.0 (versionCode 3) |
+| Version | 1.2.0 (versionCode 4) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -48,11 +48,14 @@ manifest, `resources.arsc` and every `classes*.dex`.
   readable strings inside are extracted, and the app's own manifest is already
   shown decoded on the detail screen.
 
-**Open its web app in the Studio** imports an app's `assets/` folder when it has
-an `index.html` — i.e. anything built with a WebView, Cordova, Capacitor or a
-game engine's HTML export — into the Studio working copy, where it can be read,
-edited, re-run and exported. That is a real path from "another app" to "my clone"
-for web-based apps. Native apps cannot be rebuilt on the phone: there is no
+**Open this app in the Studio** now always opens, for every app:
+
+- **Web apps** (an `index.html` in `assets/`) are imported into a per-app working
+  folder. Their files appear as chips, the live preview runs them, and you can
+  edit, rename and export — a real path from "another app" to "my clone".
+- **Native apps** open on a built-in file browser for that APK: assets, `res/`,
+  `lib/` libraries, manifest, resources and dex. Any file can be opened, read,
+  copied or shared. There is no preview because there is nothing to run. Native apps cannot be rebuilt on the phone: there is no
 compiler or re-packer in the app, and Android will not install an APK re-signed
 with your key anyway unless you uninstall the original — so the tool reads and
 exports, it does not patch.
