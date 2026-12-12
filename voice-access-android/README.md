@@ -1,6 +1,6 @@
 # Voice Local for Android
 
-A native Android prototype inspired by voice-accessibility tools. Unlike the browser demo in the repository, this app uses Android's on-device `SpeechRecognizer` and an `AccessibilityService` so spoken commands can act on accessible controls across apps.
+A native Android prototype inspired by voice-accessibility tools. It targets Android 13 for compatibility with Go Edition phones such as the Infinix SMART 8. Unlike the browser demo in the repository, this app uses Android's on-device `SpeechRecognizer` and an `AccessibilityService` so spoken commands can act on accessible controls across apps.
 
 ## Build
 
