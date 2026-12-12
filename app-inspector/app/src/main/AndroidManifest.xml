@@ -29,5 +29,12 @@
                 <data android:scheme="file" android:mimeType="application/vnd.android.package-archive" />
             </intent-filter>
         </activity>
+
+        <!-- Serves exported zips to the app the user shares them with. -->
+        <provider
+            android:name=".ExportsProvider"
+            android:authorities="com.ukaab.appinspector.exports"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

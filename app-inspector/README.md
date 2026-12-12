@@ -19,7 +19,7 @@ already exposes.
 | Package | `com.ukaab.appinspector` |
 | Version | 1.0.0 (versionCode 1) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
-| APK | [`AppInspector.apk`](AppInspector.apk) (69 KB) |
+| APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
 
 ## Install
@@ -33,6 +33,29 @@ adb install -r AppInspector.apk
 
 The build in this repo is signed with a **throwaway preview key**, so Android
 treats it as an unknown developer. Rebuild with your own key before publishing.
+
+## Game Studio
+
+The **Studio** button in the header opens a small workshop built around the
+Bubble Skies game that ships inside this app. It exists to help you read a real
+game and then make your own version of it:
+
+- **Read every file.** `index.html`, `style.css`, `engine.js` (the whole rule set),
+  `game.js`, `scene.js`, `marbles.js`, `sound.js` and a `README.txt` that walks
+  through how the game is put together, in reading order.
+- **Edit and run.** Change a number in `engine.js`, tap **Save**, and the live
+  preview restarts with your change — no build step. JavaScript errors appear
+  in the red console strip with a line number.
+- **Rename it.** Type a name and tap **Set**: the title and the logo become your
+  text in the preview.
+- **Save copy / Export.** *Save copy* writes a runnable folder to
+  `Android/data/com.ukaab.appinspector/files/clones/`. *Export* zips the folder
+  (with your name baked in) and opens the share sheet, so you can send it to
+  Drive, a file manager or a PC.
+- **Reset** brings back the original files at any time.
+
+Edits live in the app's cache, so they survive restarts but not *Clear storage*.
+Nothing is uploaded; there is still no internet permission.
 
 ## What the screens show
 
@@ -67,7 +90,11 @@ app-inspector/
 │   ├── MainActivity.java   list, search/sort, detail and APK-check screens
 │   ├── AppInfoLoader.java  reads packages, signatures, permissions, sizes
 │   ├── ApkFile.java        reads a shared .apk and compares signatures
-│   └── Report.java         plain-text report and SDK naming
+│   ├── Report.java         plain-text report and SDK naming
+│   ├── Studio.java         file browser, text editor, live preview, export
+│   ├── Zips.java           packs a clone into a zip
+│   └── ExportsProvider.java  hands the zip to the share sheet safely
+├── app/src/main/assets/studio/  the game the Studio lets you edit
 ├── app/src/main/res/       theme, strings, adaptive launcher icon
 └── AppInspector.apk        signed preview build
 ```

@@ -122,6 +122,21 @@ button > *, img { pointer-events: none; }
   filter: drop-shadow(0 .04em 0 #341171a3);
 }
 .compact .logo { width: var(--brand); top: var(--brand-y); left: 50%; transform: translateX(-50%) rotate(-3deg); }
+/* A renamed build replaces the painted wordmark with live text. */
+.logo.name {
+  width: auto;
+  max-width: min(52vw, 70vh);
+  margin: 0;
+  font: 400 min(4.6vh, 2.1vw)/.95 'Lilita One', system-ui, sans-serif;
+  letter-spacing: .5px;
+  color: #fff;
+  text-align: left;
+  -webkit-text-stroke: min(.42vh, 1.9px) #3b2a86;
+  paint-order: stroke fill;
+  text-shadow: 0 .5vh 0 #26195f, 0 1.1vh 1.6vh #12084466;
+  filter: none;
+}
+.compact .logo.name { font-size: min(4.4vw, 3.4vh); text-align: center; }
 .compact .tools {
   top: var(--button-y);
   font-size: var(--button);

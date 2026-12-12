@@ -45,13 +45,35 @@ import java.util.Locale;
  * dependencies and can be compiled by the SDK tools alone.
  */
 public final class MainActivity extends Activity {
-    private static final int INK = 0xFF1B1E4B;
-    private static final int PAPER = 0xFFF6F5FF;
-    private static final int CARD = 0xFFFFFFFF;
-    private static final int TEAL = 0xFF10908F;
-    private static final int MUTED = 0xFF6A6C8C;
-    private static final int LINE = 0xFFE2E0F2;
-    private static final int AMBER = 0xFFB67300;
+    static final int INK = 0xFF1B1E4B;
+    static final int PAPER = 0xFFF6F5FF;
+    static final int CARD = 0xFFFFFFFF;
+    static final int TEAL = 0xFF10908F;
+    static final int MUTED = 0xFF6A6C8C;
+    static final int LINE = 0xFFE2E0F2;
+    static final int AMBER = 0xFFB67300;
+
+    /** A rounded fill used by chips, buttons and panels across both screens. */
+    static GradientDrawable chip(android.content.Context context, int color, int radiusPx) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(radiusPx);
+        return shape;
+    }
+
+    /** Stacks a full-screen view on top of the current screen. */
+    void overlay(View view, Runnable onRemoved) {
+        FrameLayout holder = new FrameLayout(this);
+        holder.setBackgroundColor(PAPER);
+        holder.addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        holder.setTag(onRemoved);
+        holder.setAlpha(0);
+        content.addView(holder, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        holder.animate().alpha(1).setDuration(160).start();
+        depth++;
+    }
 
     private static final String PREFS = "inspector";
     private static final String KEY_SYSTEM = "system";
@@ -70,6 +92,7 @@ public final class MainActivity extends Activity {
     private LinearLayout content;
     private int depth;
     private String current;
+    private Studio studio;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -119,6 +142,15 @@ public final class MainActivity extends Activity {
         count = text("", 13, 0xFFB9BAE0, Typeface.NORMAL);
         count.setGravity(Gravity.END);
         titleRow.addView(count);
+        TextView studio = text("Studio", 13, 0xFF0E2422, Typeface.BOLD);
+        studio.setPadding(dp(14), dp(7), dp(14), dp(7));
+        studio.setBackground(chip(this, 0xFF9BE7E2, dp(18)));
+        LinearLayout.LayoutParams studioParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        studioParams.leftMargin = dp(12);
+        studio.setContentDescription("Open the game Studio");
+        studio.setOnClickListener(v -> openStudio());
+        titleRow.addView(studio, studioParams);
         header.addView(titleRow);
 
         search = new EditText(this);
@@ -565,9 +597,16 @@ public final class MainActivity extends Activity {
     }
 
     private void finishDetail(FrameLayout overlay) {
+        Object cleanup = overlay.getTag();
+        if (cleanup instanceof Runnable) ((Runnable) cleanup).run();
         depth = Math.max(0, depth - 1);
         overlay.animate().alpha(0).setDuration(120).withEndAction(
                 () -> content.removeView(overlay)).start();
+    }
+
+    private void openStudio() {
+        studio = new Studio(this);
+        studio.open();
     }
 
     // ------------------------------------------------------------- behaviour
@@ -682,6 +721,7 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         View top = content.getChildAt(content.getChildCount() - 1);
         if (depth > 0 && top instanceof FrameLayout) {
+            if (studio != null && studio.beforeBack()) return;
             finishDetail((FrameLayout) top);
             return;
         }

@@ -9,6 +9,15 @@
   <link rel="icon" href="art/pip.webp">
   <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <!-- Lets the Studio (or your own copy of the game) rename it: set
+       window.BUBBLE_SKIES_TITLE = 'My Game' in a script before this line. -->
+  <script>
+    if (window.BUBBLE_SKIES_TITLE) {
+      document.title = window.BUBBLE_SKIES_TITLE;
+      const meta = document.querySelector('meta[name="description"]');
+      if (meta) meta.content = window.BUBBLE_SKIES_TITLE + ' — an original bubble shooter.';
+    }
+  </script>
   <script src="game.js" type="module"></script>
 </head>
 <body>
@@ -64,6 +73,18 @@
   <div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <main id="game" aria-label="Bubble Skies">
     <img class="logo" src="art/title.webp" alt="Bubble Skies" draggable="false">
+    <script>
+      // The logo is a painted wordmark, so a renamed build swaps it for text.
+      // Keep this inline (no whitespace before it) so the logo stays the first
+      // element in #game and the stylesheet selects it.
+      if (window.BUBBLE_SKIES_TITLE) {
+        const logo = document.currentScript.previousElementSibling;
+        const word = document.createElement("h1");
+        word.className = "logo name";
+        word.textContent = window.BUBBLE_SKIES_TITLE;
+        logo.replaceWith(word);
+      }
+    </script>
     <div class="tools">
       <button class="orb" id="sound" aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
       <button class="orb" id="pause" aria-label="Pause game"><svg><use href="#pause-icon"/></svg></button>
