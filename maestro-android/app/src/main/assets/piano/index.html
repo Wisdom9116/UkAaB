@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Maestro — Classic Piano & Chords</title>
+  <meta name="description" content="A classic piano app with real instrument sounds, all chords to loop or arpeggiate, split & duet modes, and popular songs with chord progressions." />
+  <meta name="theme-color" content="#1a120b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Maestro" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient grain/texture overlay -->
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="app" id="app">
+    <!-- ============================================================
+         HEADER
+         ============================================================ -->
+    <header class="masthead">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1"/>
+            <circle cx="16" cy="16" r="9.5" stroke="currentColor" stroke-width="0.6" opacity=".5"/>
+            <path d="M11 20.5V11.5l4.2 5.2 4.2-5.2v9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M21.5 11.5v6.2a1.8 1.8 0 1 0 1-1.6v-4.6h-1z" fill="currentColor" opacity=".85"/>
+          </svg>
+        </div>
+        <div class="brand-name">
+          <span class="brand-title">Maestro</span>
+          <span class="brand-tag">Classic Piano &amp; Chords</span>
+        </div>
+      </div>
+
+      <div class="masthead-controls">
+        <label class="field field-inline">
+          <span class="field-label">Instrument</span>
+          <select id="instrumentSelect" class="select">
+            <option value="grand-piano" selected>Grand Piano</option>
+            <option value="upright-piano">Upright Piano</option>
+            <option value="electric-piano">Electric Piano</option>
+            <option value="harpsichord">Harpsichord</option>
+            <option value="organ">Church Organ</option>
+            <option value="strings">Strings Ensemble</option>
+            <option value="acoustic-guitar">Acoustic Guitar</option>
+          </select>
+        </label>
+
+        <label class="field field-inline field-volume">
+          <span class="field-label">Volume</span>
+          <div class="volume-wrap">
+            <input id="masterVolume" class="range" type="range" min="0" max="100" value="78" />
+            <span id="volumeValue" class="volume-value">78</span>
+          </div>
+        </label>
+
+        <button id="reverbToggle" class="btn-toggle" aria-pressed="true" type="button" title="Toggle concert hall reverb">
+          <span class="btn-toggle-dot"></span>
+          <span class="btn-toggle-text">Reverb</span>
+        </button>
+
+        <button id="sustainToggle" class="btn-toggle" aria-pressed="false" type="button" title="Sustain pedal (also hold Space)">
+          <span class="btn-toggle-dot"></span>
+          <span class="btn-toggle-text">Sustain</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============================================================
+         MODE BAR
+         ============================================================ -->
+    <div class="mode-bar">
+      <div class="mode-group">
+        <span class="mode-group-label">Mode</span>
+        <div class="segmented" role="radiogroup" aria-label="Keyboard mode">
+          <button class="segmented-btn is-active" data-mode="single" role="radio" aria-checked="true" type="button">
+            <span class="segmented-icon" aria-hidden="true">◻</span>
+            <span>Solo</span>
+          </button>
+          <button class="segmented-btn" data-mode="split" role="radio" aria-checked="false" type="button">
+            <span class="segmented-icon" aria-hidden="true">◫</span>
+            <span>Split</span>
+          </button>
+          <button class="segmented-btn" data-mode="duet" role="radio" aria-checked="false" type="button">
+            <span class="segmented-icon" aria-hidden="true">◧</span>
+            <span>Duet</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mode-group mode-group-split" id="splitControls">
+        <span class="mode-group-label">Split point</span>
+        <select id="splitPoint" class="select select-sm">
+          <option value="48">C3</option>
+          <option value="52">E3</option>
+          <option value="55">G3</option>
+          <option value="60" selected>C4 (Middle C)</option>
+          <option value="64">E4</option>
+          <option value="67">G4</option>
+          <option value="72">C5</option>
+        </select>
+        <span class="mode-group-label">Left hand</span>
+        <select id="splitLeftInstrument" class="select select-sm">
+          <option value="grand-piano">Grand Piano</option>
+          <option value="upright-piano">Upright Piano</option>
+          <option value="electric-piano">Electric Piano</option>
+          <option value="harpsichord">Harpsichord</option>
+          <option value="organ">Church Organ</option>
+          <option value="strings" selected>Strings Ensemble</option>
+          <option value="acoustic-guitar">Acoustic Guitar</option>
+        </select>
+        <span class="mode-group-label">Right hand</span>
+        <select id="splitRightInstrument" class="select select-sm">
+          <option value="grand-piano" selected>Grand Piano</option>
+          <option value="upright-piano">Upright Piano</option>
+          <option value="electric-piano">Electric Piano</option>
+          <option value="harpsichord">Harpsichord</option>
+          <option value="organ">Church Organ</option>
+          <option value="strings">Strings Ensemble</option>
+          <option value="acoustic-guitar">Acoustic Guitar</option>
+        </select>
+      </div>
+
+      <div class="mode-group mode-group-duet" id="duetControls">
+        <span class="mode-group-label">Player 1 (lower)</span>
+        <select id="duetLowerInstrument" class="select select-sm">
+          <option value="grand-piano" selected>Grand Piano</option>
+          <option value="upright-piano">Upright Piano</option>
+          <option value="electric-piano">Electric Piano</option>
+          <option value="harpsichord">Harpsichord</option>
+          <option value="organ">Church Organ</option>
+          <option value="strings">Strings Ensemble</option>
+          <option value="acoustic-guitar">Acoustic Guitar</option>
+        </select>
+        <span class="mode-group-label">Player 2 (upper)</span>
+        <select id="duetUpperInstrument" class="select select-sm">
+          <option value="electric-piano" selected>Electric Piano</option>
+          <option value="grand-piano">Grand Piano</option>
+          <option value="upright-piano">Upright Piano</option>
+          <option value="harpsichord">Harpsichord</option>
+          <option value="organ">Church Organ</option>
+          <option value="strings">Strings Ensemble</option>
+          <option value="acoustic-guitar">Acoustic Guitar</option>
+        </select>
+        <p class="duet-hint">Two keyboards, two sounds — play together on one screen.</p>
+      </div>
+
+      <div class="mode-group mode-group-right">
+        <div class="now-playing" id="nowPlaying">
+          <span class="now-playing-label">Now playing</span>
+          <span class="now-playing-value" id="nowPlayingValue">—</span>
+        </div>
+      </div>
+
+      <button class="btn-toggle btn-controls-toggle" id="controlsToggle" type="button" aria-pressed="true" aria-controls="controlsDrawer" title="Show or hide controls">
+        <span class="btn-toggle-dot"></span>
+        <span class="btn-toggle-text">Controls</span>
+      </button>
+    </div>
+    <!-- ============================================================
+         WORKSPACE
+         ============================================================ -->
+    <div class="workspace">
+
+      <!-- ==================== CHORD EXPLORER ==================== -->
+      <section class="panel panel-chords" aria-labelledby="chords-heading">
+        <div class="panel-head">
+          <div>
+            <p class="panel-eyebrow">Harmony</p>
+            <h2 class="panel-title" id="chords-heading">Chord explorer</h2>
+          </div>
+          <p class="panel-sub">Pick a root and a type, then play, loop, or arpeggiate.</p>
+        </div>
+
+        <div class="panel-body">
+          <div class="chord-builder">
+            <label class="field">
+              <span class="field-label">Root</span>
+              <select id="chordRoot" class="select">
+                <option value="C" selected>C</option>
+                <option value="C#">C# / Db</option>
+                <option value="D">D</option>
+                <option value="D#">D# / Eb</option>
+                <option value="E">E</option>
+                <option value="F">F</option>
+                <option value="F#">F# / Gb</option>
+                <option value="G">G</option>
+                <option value="G#">G# / Ab</option>
+                <option value="A">A</option>
+                <option value="A#">A# / Bb</option>
+                <option value="B">B</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Chord type</span>
+              <select id="chordType" class="select">
+                <optgroup label="Triads">
+                  <option value="maj" selected>Major</option>
+                  <option value="min">Minor</option>
+                  <option value="dim">Diminished</option>
+                  <option value="aug">Augmented</option>
+                  <option value="sus2">Sus2</option>
+                  <option value="sus4">Sus4</option>
+                </optgroup>
+                <optgroup label="Sevenths">
+                  <option value="maj7">Major 7th</option>
+                  <option value="min7">Minor 7th</option>
+                  <option value="7">Dominant 7th</option>
+                  <option value="dim7">Diminished 7th</option>
+                  <option value="m7b5">Half-diminished (m7♭5)</option>
+                  <option value="minMaj7">Minor-Major 7th</option>
+                  <option value="aug7">Augmented 7th</option>
+                  <option value="7sus4">7sus4</option>
+                </optgroup>
+                <optgroup label="Extended">
+                  <option value="maj9">Major 9th</option>
+                  <option value="min9">Minor 9th</option>
+                  <option value="9">Dominant 9th</option>
+                  <option value="add9">Add9</option>
+                  <option value="6">Major 6th</option>
+                  <option value="min6">Minor 6th</option>
+                  <option value="6/9">6/9</option>
+                  <option value="11">Dominant 11th</option>
+                  <option value="13">Dominant 13th</option>
+                </optgroup>
+                <optgroup label="Other">
+                  <option value="5">Power (5)</option>
+                  <option value="maj7#11">Major 7th #11</option>
+                  <option value="7b9">Dominant 7th ♭9</option>
+                  <option value="7#9">Dominant 7th #9</option>
+                </optgroup>
+              </select>
+            </label>
+          </div>
+
+          <div class="chord-readout">
+            <div class="chord-readout-main">
+              <span class="chord-readout-name" id="chordName">C Major</span>
+              <span class="chord-readout-notes" id="chordNotes">C · E · G</span>
+            </div>
+            <button class="btn-icon" id="chordPlayOnce" type="button" title="Play chord" aria-label="Play chord">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>
+            </button>
+          </div>
+
+          <div class="chord-actions">
+            <button class="btn btn-primary" id="chordPlayBtn" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>
+              <span>Play</span>
+            </button>
+            <button class="btn btn-secondary" id="chordLoopBtn" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" fill="currentColor" stroke="none"/></svg>
+              <span>Loop</span>
+            </button>
+            <button class="btn btn-secondary" id="chordArpBtn" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 18h4l3-12h3l2 7 2-4h2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 6h2M4 10h2M4 14h2" stroke-linecap="round"/></svg>
+              <span>Arpeggio</span>
+            </button>
+          </div>
+
+          <div class="chord-controls">
+            <label class="field">
+              <span class="field-label">Arpeggio pattern</span>
+              <select id="arpPattern" class="select">
+                <option value="up" selected>Up</option>
+                <option value="down">Down</option>
+                <option value="updown">Up-Down</option>
+                <option value="downup">Down-Up</option>
+                <option value="random">Random</option>
+                <option value="pinky">Root &amp; Spread</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Speed <span class="field-label-muted" id="bpmValue">120 BPM</span></span>
+              <input id="bpmRange" class="range" type="range" min="50" max="200" value="120" />
+            </label>
+            <label class="field">
+              <span class="field-label">Note length</span>
+              <select id="arpRate" class="select">
+                <option value="1">Whole (1/1)</option>
+                <option value="0.5">Half (1/2)</option>
+                <option value="0.25" selected>Quarter (1/4)</option>
+                <option value="0.125">Eighth (1/8)</option>
+                <option value="0.0625">Sixteenth (1/16)</option>
+                <option value="0.1667">Triplet (1/8T)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="chord-note-pills" id="chordNotePills" aria-label="Chord notes">
+            <!-- filled by JS -->
+          </div>
+
+          <div class="progression-block">
+            <div class="progression-head">
+              <div>
+                <p class="field-label">Progression builder</p>
+                <p class="progression-hint">Add the current chord, then loop or arpeggiate the whole sequence.</p>
+              </div>
+              <button class="btn btn-small" id="addToProgression" type="button">+ Add chord</button>
+            </div>
+            <div class="progression-slots" id="progressionSlots">
+              <p class="progression-empty" id="progressionEmpty">No chords yet. Build a progression to loop it.</p>
+            </div>
+            <div class="progression-actions">
+              <button class="btn btn-secondary btn-small" id="progPlayBtn" type="button">Play progression</button>
+              <button class="btn btn-secondary btn-small" id="progLoopBtn" type="button" aria-pressed="false">Loop progression</button>
+              <button class="btn btn-secondary btn-small" id="progArpBtn" type="button" aria-pressed="false">Arpeggiate progression</button>
+              <button class="btn btn-ghost btn-small" id="progClearBtn" type="button">Clear</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== PIANO STAGE ==================== -->
+      <section class="panel panel-piano" aria-labelledby="piano-heading">
+        <div class="panel-head panel-head-row">
+          <div>
+            <p class="panel-eyebrow">The instrument</p>
+            <h2 class="panel-title" id="piano-heading">Grand keyboard</h2>
+          </div>
+          <div class="keyboard-toolbar">
+            <label class="toggle-label">
+              <input type="checkbox" id="showNoteLabels" class="toggle-input" />
+              <span class="toggle-ui"></span>
+              <span class="toggle-text">Note labels</span>
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="showKeyBindings" class="toggle-input" />
+              <span class="toggle-ui"></span>
+              <span class="toggle-text">Key hints</span>
+            </label>
+            <div class="octave-shift">
+              <span class="field-label">Octave</span>
+              <button class="btn-oct" id="octaveDown" type="button" aria-label="Shift octave down">−</button>
+              <span class="octave-value" id="octaveValue">C3 – B5</span>
+              <button class="btn-oct" id="octaveUp" type="button" aria-label="Shift octave up">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="piano-stage">
+          <div class="piano-cabinet">
+            <div class="piano-lid">
+              <div class="piano-lid-inner">
+                <div class="piano-brand-inlay">
+                  <span class="piano-brand-script">Maestro</span>
+                  <span class="piano-brand-sub">Concert Grand</span>
+                </div>
+                <div class="piano-display" id="pianoDisplay">
+                  <div class="piano-display-left">
+                    <span class="piano-display-label">Chord</span>
+                    <span class="piano-display-chord" id="displayChord">—</span>
+                  </div>
+                  <div class="piano-display-center">
+                    <span class="piano-display-notes" id="displayNotes">Play a note or select a chord</span>
+                  </div>
+                  <div class="piano-display-right">
+                    <span class="piano-display-label">Mode</span>
+                    <span class="piano-display-mode" id="displayMode">Solo</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="piano-cheek piano-cheek-left" aria-hidden="true"></div>
+            <div class="piano-cheek piano-cheek-right" aria-hidden="true"></div>
+
+            <div class="keyboard-area" id="keyboardArea">
+              <!-- Single / Split keyboard -->
+              <div class="keyboard-wrap" id="singleKeyboardWrap">
+                <div class="keyboard" id="keyboard" role="group" aria-label="Piano keyboard">
+                  <!-- Keys rendered by JS -->
+                </div>
+              </div>
+
+              <!-- Duet keyboards -->
+              <div class="duet-wrap" id="duetWrap" aria-hidden="true">
+                <div class="duet-player">
+                  <div class="duet-player-label">
+                    <span class="duet-player-badge">Player 2</span>
+                    <span class="duet-player-instrument" id="duetUpperLabel">Electric Piano</span>
+                    <span class="duet-player-range">C4 – B5</span>
+                  </div>
+                  <div class="keyboard keyboard-duet" id="keyboardUpper" role="group" aria-label="Upper duet keyboard (Player 2)">
+                    <!-- Keys rendered by JS -->
+                  </div>
+                </div>
+                <div class="duet-divider">
+                  <span class="duet-divider-line"></span>
+                  <span class="duet-divider-text">duet</span>
+                  <span class="duet-divider-line"></span>
+                </div>
+                <div class="duet-player">
+                  <div class="duet-player-label">
+                    <span class="duet-player-badge duet-player-badge-alt">Player 1</span>
+                    <span class="duet-player-instrument" id="duetLowerLabel">Grand Piano</span>
+                    <span class="duet-player-range">C3 – B4</span>
+                  </div>
+                  <div class="keyboard keyboard-duet" id="keyboardLower" role="group" aria-label="Lower duet keyboard (Player 1)">
+                    <!-- Keys rendered by JS -->
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="piano-front-rail" aria-hidden="true">
+              <div class="piano-front-rail-inner"></div>
+            </div>
+          </div>
+
+          <div class="keyboard-hint" id="keyboardHint">
+            <p>
+              <span class="hint-desktop">Play with your mouse, or use the computer keyboard:
+                <kbd>A</kbd><kbd>W</kbd><kbd>S</kbd><kbd>E</kbd><kbd>D</kbd><kbd>F</kbd><kbd>T</kbd><kbd>G</kbd><kbd>Y</kbd><kbd>H</kbd><kbd>U</kbd><kbd>J</kbd><kbd>K</kbd>
+                &nbsp;·&nbsp; <kbd>Z</kbd>/<kbd>X</kbd> octave &nbsp;·&nbsp; <kbd>Space</kbd> sustain
+              </span>
+              <span class="hint-touch">Tap the keys to play. Use two fingers in Duet mode for the best experience.</span>
+            </p>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== SONG LIBRARY ==================== -->
+      <section class="panel panel-songs" aria-labelledby="songs-heading">
+        <div class="panel-head">
+          <div>
+            <p class="panel-eyebrow">Songbook</p>
+            <h2 class="panel-title" id="songs-heading">Popular songs &amp; progressions</h2>
+          </div>
+          <p class="panel-sub">Pick a song to load its chord progression — then loop it, arpeggiate it, or play along.</p>
+        </div>
+
+        <div class="panel-body panel-body-songs">
+          <div class="songs-toolbar">
+            <label class="field field-search">
+              <span class="field-label">Search songs</span>
+              <input id="songSearch" class="input" type="search" placeholder="Search by song, artist, or mood..." autocomplete="off" />
+            </label>
+            <label class="field field-filter">
+              <span class="field-label">Genre</span>
+              <select id="songGenre" class="select">
+                <option value="all" selected>All genres</option>
+                <option value="pop">Pop</option>
+                <option value="rock">Rock</option>
+                <option value="ballad">Ballad</option>
+                <option value="soul">Soul / R&B</option>
+                <option value="folk">Folk / Country</option>
+                <option value="gospel">Gospel / Worship</option>
+                <option value="reggae">Reggae</option>
+                <option value="classic">Classic / Traditional</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="songs-count" id="songsCount"></div>
+
+          <div class="song-list" id="songList" aria-label="Song list">
+            <!-- rendered by JS -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============================================================
+         SONG DETAIL / ACTIVE SONG BAR
+         ============================================================ -->
+    <section class="song-stage" id="songStage" aria-live="polite">
+      <div class="song-stage-inner">
+        <div class="song-stage-left">
+          <p class="panel-eyebrow">Now on the stand</p>
+          <h3 class="song-stage-title" id="songStageTitle">Choose a song to play along</h3>
+          <p class="song-stage-meta" id="songStageMeta">Select a song from the songbook to see its chords and play the progression here.</p>
+        </div>
+        <div class="song-stage-chords" id="songStageChords">
+          <!-- active song chord chips -->
+        </div>
+        <div class="song-stage-actions">
+          <button class="btn btn-primary" id="songPlayBtn" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>
+            <span>Play</span>
+          </button>
+          <button class="btn btn-secondary" id="songLoopBtn" type="button" aria-pressed="false" disabled>Loop</button>
+          <button class="btn btn-secondary" id="songArpBtn" type="button" aria-pressed="false" disabled>Arpeggiate</button>
+          <button class="btn btn-ghost" id="songStopBtn" type="button" disabled>Stop</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         FOOTER
+         ============================================================ -->
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <span class="footer-mark" aria-hidden="true">♪</span>
+          <span class="footer-name">Maestro</span>
+        </div>
+        <p class="footer-note">A classic piano built for the browser — with real instrument voices, every chord at your fingertips, and songs to play along with.</p>
+        <p class="footer-tip">Tip: use <kbd>Space</kbd> for sustain, <kbd>Z</kbd>/<kbd>X</kbd> to shift octaves, and click any chord chip to hear it instantly.</p>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>

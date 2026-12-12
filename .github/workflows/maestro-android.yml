@@ -1,0 +1,127 @@
+name: Build Maestro Piano Android (APK)
+
+# Produces a signed Android APK for Maestro Piano.
+# Run it manually from the Actions tab, or push a tag like maestro-v1.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version name (e.g. 1.0.0)"
+        required: false
+        default: "1.0.0"
+      version_code:
+        description: "Version code (integer, must increase for updates)"
+        required: false
+        default: "1"
+  push:
+    tags:
+      - "maestro-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Diagnostics
+        run: |
+          echo "runner: $RUNNER_OS $RUNNER_ARCH"
+          echo "free space:"; df -h / | tail -n 1
+          echo "preinstalled SDK:"; ls -d /usr/local/lib/android/sdk 2>/dev/null || echo "none"
+          java -version 2>&1 | head -n 2 || true
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3.2.2
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+          log-accepted-android-sdk-licenses: false
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Accept Android licences
+        run: |
+          set +e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" 2>/dev/null | head
+
+      - name: Materialise signing keys
+        working-directory: maestro-android
+        run: |
+          base64 -d keystore.base64.txt > keystore.jks
+          base64 -d signing-key.base64.txt > upload-key.p12
+          echo "keystore bytes: $(stat -c%s keystore.jks)"
+          echo "signing key bytes: $(stat -c%s upload-key.p12)"
+
+      - name: Build signed APK
+        working-directory: maestro-android
+        run: |
+          KEYSTORE_PASSWORD="$(cat keystore.password.txt)"
+          KEY_PASSWORD="$(cat signing-password.txt)"
+          export KEYSTORE_PASSWORD KEY_PASSWORD
+          set +e
+          gradle --no-daemon --stacktrace assembleRelease \
+            -PversionName="${{ github.event.inputs.version_name || '1.0.0' }}" \
+            -PversionCode="${{ github.event.inputs.version_code || '1' }}" > build.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "---- gradle tail ----"
+            tail -n 60 build.log
+            grep -E "^(e:|error:|FAILURE|\* What went wrong|Caused by)" -A3 build.log | head -n 60 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit $status
+          fi
+          tail -n 12 build.log
+
+      - name: Show outputs
+        working-directory: maestro-android
+        run: |
+          find . -name "*.aab" -o -name "*-release*.apk" | while read -r f; do
+            echo "$f  ($(stat -c%s "$f") bytes)"
+          done
+
+      - name: Upload APK (direct install)
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-piano-apk
+          path: maestro-android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # Publish the APK into the repo so there is a permanent download link.
+      - name: Publish APK to downloads/
+        working-directory: maestro-android
+        run: |
+          set -e
+          VER="${{ github.event.inputs.version_name || '1.0.0' }}"
+          mkdir -p ../downloads
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n1)
+          if [ -z "$APK" ]; then
+            echo "No APK found"
+            exit 1
+          fi
+          cp "$APK" "../downloads/maestro-piano-${VER}.apk"
+          cp "$APK" "../downloads/maestro-piano-latest.apk"
+          cd ..
+          ls -lh downloads/maestro-piano*
+          git config user.name "UkAaB build bot"
+          git config user.email "build@users.noreply.github.com"
+          git add downloads/maestro-piano-${VER}.apk downloads/maestro-piano-latest.apk
+          git commit -m "android: publish Maestro Piano APK ${VER}" || echo "nothing to commit"
+          git push || echo "push skipped"

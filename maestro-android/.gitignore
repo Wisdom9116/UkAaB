@@ -1,0 +1,14 @@
+# Build outputs
+/build/
+/app/build/
+/.gradle/
+/local.properties
+*.iml
+.idea/
+
+# Decoded signing material (generated in CI)
+keystore.jks
+upload-key.p12
+
+# Logs
+build.log
