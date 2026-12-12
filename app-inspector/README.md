@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.5.1 (versionCode 8) |
+| Version | 1.6.0 (versionCode 9) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -188,6 +188,35 @@ app-inspector/
 └── AppInspector.apk        signed preview build
 ```
 
+## Preview & fix
+
+Every app in the detail screen has **Preview & fix problems** (free). It answers
+two questions in one screen:
+
+- **Checks** — why this app might be failing *on this phone*: needs a newer
+  Android than it has, prepared for an older Android (compatibility behaviour
+  applies), disabled, no readable APK, sideloaded vs Play Store, signed with a
+  debug key, native libraries built for a different CPU, installed as split APKs,
+  or no `classes.dex` at all. Each row carries the fix that actually applies, and
+  problems light up an **Open Android's app info** button where the fix lives.
+- **Processing the APK** — a single pass over the file: how many files, dex,
+  assets and native libraries it ships, the class/string counts of every dex, and
+  a count of the error, log and crash text its developer left in the code, so a
+  failing app has something concrete to work from. The whole report shares as
+  text, on top of the existing app report.
+
+**The compatibility toggle** at the top of the screen is per app and remembered.
+On, the app is treated as prepared for this Android version and version drift is
+an informational note; off (strict), every mismatch counts as a problem and shows
+up in the headline. The app list shows `preview on` / `preview strict` on each
+row so the setting is visible before opening anything.
+
+What the preview deliberately does **not** do is run the other app's code.
+Executing an untrusted APK inside this app needs a virtual machine, would be a way
+to be attacked, and could not be done honestly in a tool that promises no
+internet. It reads the app's own files instead, which is where the crashes are
+actually explained, and the screen says so rather than pretending.
+
 ## Speed
 
 The first screen used to wait for every installed app's permissions, signing
@@ -203,6 +232,12 @@ On a phone with 359 apps that turns a multi-second blank first screen into a lis
 you can scroll while icons fill in.
 
 ## Testing status
+
+### 1.6.0 — preview & fix, per-app compatibility toggle
+
+New diagnostics screen for every app, with the checks above, a processing pass
+over its APK and a per-app compatibility toggle that relaxes or tightens the
+version checks. Free; editing stays behind the GH₵20 month.
 
 ### 1.5.1 — fix: app closed when a row was tapped
 

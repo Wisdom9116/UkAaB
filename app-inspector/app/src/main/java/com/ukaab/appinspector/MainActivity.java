@@ -123,6 +123,8 @@ public final class MainActivity extends Activity {
 
     private static final String PREFS = "inspector";
     private static final String KEY_SYSTEM = "system";
+    /** Per-app diagnostics toggle: "com.example.app" keys in the same prefs. */
+    private static final java.util.Map<String, Boolean> PREVIEW = new java.util.HashMap<>();
 
     private final List<AppInfoLoader.Item> all = new ArrayList<>();
     private final List<AppInfoLoader.Item> shown = new ArrayList<>();
@@ -459,7 +461,9 @@ public final class MainActivity extends Activity {
             meta.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             labels.addView(meta);
             TextView tags = text("v" + app.version + "  •  " + AppInfoLoader.size(app.bytes) +
-                    "  •  " + Report.sdk(app.targetSdk), 12, TEAL, Typeface.NORMAL);
+                    "  •  " + Report.sdk(app.targetSdk) + "  •  "
+                    + (previewOn(app.packageName) ? "preview on" : "preview strict"),
+                    12, TEAL, Typeface.NORMAL);
             tags.setSingleLine(true);
             labels.addView(tags);
             card.addView(labels, new LinearLayout.LayoutParams(0,
@@ -560,6 +564,18 @@ public final class MainActivity extends Activity {
         String from = app.installer == null || app.installer.isEmpty()
                 ? "unknown / sideloaded" : app.installer;
         row(body, "Installed by", from);
+
+        TextView preview = text("Preview & fix problems", 15, 0xFFFFFFFF, Typeface.BOLD);
+        preview.setGravity(Gravity.CENTER);
+        preview.setPadding(0, dp(13), 0, dp(13));
+        preview.setBackground(chip(this, 0xFF6C63FF, dp(16)));
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        previewParams.topMargin = dp(12);
+        preview.setContentDescription("Check what is wrong with " + app.label
+                + " on this phone, with a compatibility toggle");
+        preview.setOnClickListener(v -> showPreview(app));
+        body.addView(preview, previewParams);
 
         TextView files = text("Files inside this app", 15, 0xFFFFFFFF, Typeface.BOLD);
         files.setGravity(Gravity.CENTER);
@@ -1246,6 +1262,225 @@ public final class MainActivity extends Activity {
      * payment happens in the mobile money app and the code arrives from the
      * owner, which is stated plainly instead of pretending it is automatic.
      */
+    /** True when the diagnostics preview is switched on for this app. */
+    boolean previewOn(String packageName) {
+        Boolean cached = PREVIEW.get(packageName);
+        if (cached != null) return cached;
+        boolean on = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("preview:" + packageName, true);
+        PREVIEW.put(packageName, on);
+        return on;
+    }
+
+    void setPreview(String packageName, boolean on) {
+        PREVIEW.put(packageName, on);
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean("preview:" + packageName, on).apply();
+    }
+
+    /**
+     * The preview: what is wrong with an app on this phone, what to do about it,
+     * and the processing pass over its APK. The toggle at the top decides whether
+     * the app is treated as prepared for this Android version, which is the
+     * per-app compatibility switch.
+     */
+    void showPreview(AppInfoLoader.Item app) {
+        guard("Previewing " + app.label, () -> previewScreen(app));
+    }
+
+    private void previewScreen(AppInfoLoader.Item app) {
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(PAPER);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView heading = text("Preview · " + app.label, 16, 0xFFFFFFFF, Typeface.BOLD);
+        heading.setSingleLine(true);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.addView(heading, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        column.addView(bar);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(12), dp(16), dp(28));
+
+        // The compatibility toggle.
+        final boolean[] on = {previewOn(app.packageName)};
+        LinearLayout toggleRow = new LinearLayout(this);
+        toggleRow.setGravity(Gravity.CENTER_VERTICAL);
+        toggleRow.setPadding(dp(14), dp(12), dp(8), dp(12));
+        toggleRow.setBackground(round(0xFFF0EFFF, 14, 0));
+        LinearLayout toggleLabels = new LinearLayout(this);
+        toggleLabels.setOrientation(LinearLayout.VERTICAL);
+        toggleLabels.addView(text("Compatibility for this app", 14, INK, Typeface.BOLD));
+        TextView modeText = text("", 12, MUTED, Typeface.NORMAL);
+        toggleLabels.addView(modeText);
+        toggleRow.addView(toggleLabels, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        final android.widget.Switch toggle = new android.widget.Switch(this);
+        toggle.setChecked(on[0]);
+        toggleRow.addView(toggle);
+        body.addView(toggleRow);
+
+        TextView status = text("Running the checks…", 13, MUTED, Typeface.NORMAL);
+        status.setPadding(0, dp(12), 0, dp(4));
+        body.addView(status);
+
+        TextView share = text("Share this report", 14, 0xFFFFFFFF, Typeface.BOLD);
+        share.setGravity(Gravity.CENTER);
+        share.setPadding(0, dp(12), 0, dp(12));
+        share.setBackground(chip(this, TEAL, dp(14)));
+        share.setVisibility(View.GONE);
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        shareParams.topMargin = dp(14);
+        body.addView(share, shareParams);
+
+        TextView fixButton = text("Open Android's app info", 14, AMBER, Typeface.BOLD);
+        fixButton.setGravity(Gravity.CENTER);
+        fixButton.setPadding(0, dp(12), 0, dp(12));
+        fixButton.setBackground(chip(this, 0xFFFFF1D6, dp(14)));
+        LinearLayout.LayoutParams fixParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fixParams.topMargin = dp(8);
+        fixButton.setOnClickListener(v -> {
+            try {
+                startActivity(AppInfoLoader.appDetails(app.packageName));
+            } catch (RuntimeException missing) {
+                Toast.makeText(this, "This app has no settings page", Toast.LENGTH_SHORT).show();
+            }
+        });
+        body.addView(fixButton, fixParams);
+
+        // Everything below the buttons is filled in when the scan finishes.
+        final LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        body.addView(results);
+
+        final android.graphics.drawable.Drawable[] none = new android.graphics.drawable.Drawable[1];
+        fixButton.setVisibility(View.GONE);
+        toggle.setOnCheckedChangeListener((button, checked) -> {
+            on[0] = checked;
+            setPreview(app.packageName, checked);
+            modeText.setText(checked
+                    ? "Treated as prepared for this Android · checks relaxed"
+                    : "Strict: every version mismatch counts as a problem");
+            rescan(app, results, status, share, fixButton);
+        });
+
+        scroll.addView(body);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        screen.addView(column);
+        overlay(screen, null);
+        back.setOnClickListener(v -> onBackPressed());
+
+        modeText.setText(on[0] ? "Treated as prepared for this Android · checks relaxed"
+                : "Strict: every version mismatch counts as a problem");
+        tieShare(share, app, results);
+        rescan(app, results, status, share, fixButton);
+    }
+
+    /** Holds the latest report so the share button has something to send. */
+    private final java.util.Map<View, Diagnostics.Result> REPORTS =
+            new java.util.IdentityHashMap<>();
+
+    private void tieShare(TextView share, AppInfoLoader.Item app, View results) {
+        share.setOnClickListener(v -> {
+            Diagnostics.Result report = REPORTS.get(results);
+            if (report == null) {
+                Toast.makeText(this, "Still checking", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            shareText(Diagnostics.text(report, app));
+        });
+    }
+
+    private void rescan(AppInfoLoader.Item app, LinearLayout results, TextView status,
+                        TextView share, TextView fixButton) {
+        status.setText("Running the checks…");
+        results.removeAllViews();
+        share.setVisibility(View.GONE);
+        final String mode = previewOn(app.packageName) ? "compatible" : "strict";
+        safely("Checking " + app.label, () -> {
+            final Diagnostics.Result report = Diagnostics.scan(this, app, mode);
+            REPORTS.put(results, report);
+            runOnUiThread(() -> {
+                status.setText(report.headline + "  ·  " + report.processingSummary);
+                drawReport(results, report);
+                share.setVisibility(View.VISIBLE);
+                if (report.problems > 0) fixButton.setVisibility(View.VISIBLE);
+            });
+        });
+    }
+
+    private void drawReport(LinearLayout body, Diagnostics.Result report) {
+        body.removeAllViews();
+        section(body, "Checks");
+        for (Diagnostics.Check check : report.checks) {
+            body.addView(checkRow(check));
+        }
+        section(body, "What to do");
+        for (Diagnostics.Check fix : report.fixes) {
+            body.addView(checkRow(fix));
+        }
+        section(body, "Processing the APK");
+        if (report.processing.isEmpty()) {
+            note(body, "No APK output. The file checks could not run on this phone.");
+        }
+        StringBuilder out = new StringBuilder();
+        for (String line : report.processing) out.append(line).append('\n');
+        TextView log = mono(out.toString().trim(), 11, INK);
+        log.setTextIsSelectable(true);
+        log.setPadding(dp(12), dp(10), dp(12), dp(10));
+        log.setBackground(round(0xFFF0EFFF, 12, 0));
+        body.addView(log);
+        note(body, "This tool reads another app's files; it does not run its code. "
+                + "Running someone else's app inside this one would need a virtual machine "
+                + "and would be a way to be attacked, so the preview works from the APK "
+                + "itself: its manifest, its dex, its libraries and the error text its "
+                + "developer left in it.");
+    }
+
+    private View checkRow(Diagnostics.Check check) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        card.setBackground(round(CARD, 12, 0));
+        int colour = check.level == Diagnostics.Check.PROBLEM ? 0xFFB3261E
+                : check.level == Diagnostics.Check.WARN ? 0xFF8A5A00
+                : check.level == Diagnostics.Check.INFO ? TEAL : 0xFF0B6E6D;
+        TextView mark = text(Diagnostics.level(check.level), 12, colour, Typeface.BOLD);
+        mark.setPadding(0, dp(2), dp(10), 0);
+        card.addView(mark);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(text(check.title, 14, INK, Typeface.BOLD));
+        texts.addView(text(check.detail, 12, MUTED, Typeface.NORMAL));
+        if (!check.fix.isEmpty()) {
+            TextView fix = text("Fix · " + check.fix, 12, 0xFF0B6E6D, Typeface.NORMAL);
+            fix.setPadding(0, dp(4), 0, 0);
+            texts.addView(fix);
+        }
+        card.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(6);
+        card.setLayoutParams(params);
+        return card;
+    }
+
     void showPaywall(String what) {
         guard("Opening the unlock screen", () -> paywallScreen(what));
     }
