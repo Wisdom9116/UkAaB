@@ -50,6 +50,8 @@ final class Diagnostics {
         /** Processing output, line by line. */
         final List<String> processing = new ArrayList<>();
         String processingSummary = "";
+        /** Why the app actually left the screen, from Android's own records. */
+        CrashLog.Result exits;
         int problems;
         int warnings;
         /** Errors found inside the APK's own text (stacks, log tags, failures). */
@@ -191,6 +193,28 @@ final class Diagnostics {
         report.targetSdk = app.targetSdk;
         report.checks.addAll(checks(context, app));
         try {
+            report.exits = CrashLog.load(context, app.packageName, 15);
+            if (!report.exits.unavailable && !report.exits.exits.isEmpty()) {
+                String summary = CrashLog.summary(report.exits);
+                boolean bad = report.exits.crashes > 0 || report.exits.anrs > 0;
+                report.checks.add(0, new Check(bad ? Check.PROBLEM : Check.INFO,
+                        "Recent exits: " + summary,
+                        report.exits.crashes > 0
+                                ? "Android recorded crashes for this app since it was last "
+                                + "installed. The newest record is listed in Processing below "
+                                + "and in the shared report."
+                                : "Android's record of how this app last left the screen.",
+                        bad ? "Clear the cache, then update the app from its official source. "
+                                + "If it still crashes, send the shared report to its developer."
+                                : ""));
+            } else if (report.exits.unavailable) {
+                report.checks.add(new Check(Check.INFO, "Exit history not available",
+                        report.exits.note, ""));
+            }
+        } catch (Throwable ignored) {
+            report.exits = null;
+        }
+        try {
             probeApk(context, app, report);
         } catch (Throwable unexpected) {
             report.processing.add("The APK could not be read: "
@@ -211,6 +235,9 @@ final class Diagnostics {
                 : report.warnings > 0
                 ? report.warnings + (report.warnings == 1 ? " warning" : " warnings")
                 : "No problems found";
+        if (report.exits != null && (report.exits.crashes > 0 || report.exits.anrs > 0)) {
+            report.headline = CrashLog.summary(report.exits) + " · " + report.headline;
+        }
         if (!report.compatible) report.headline = "Not prepared for this Android · " + report.headline;
         return report;
     }
@@ -318,6 +345,15 @@ final class Diagnostics {
         }
         report.processingSummary = report.dexFiles + " dex · " + report.classes + " classes · "
                 + report.codeSignals + " code signals";
+        if (report.exits != null && !report.exits.exits.isEmpty()) {
+            CrashLog.Exit newest = report.exits.exits.get(0);
+            report.processing.add("Last exit: " + newest.time + " · " + newest.reason);
+            if (!newest.detail.isEmpty()) {
+                for (String line : newest.detail.split("\n")) {
+                    report.processing.add("  " + line);
+                }
+            }
+        }
 
         if (report.split) {
             report.checks.add(new Check(Check.INFO, "Installed as split APKs",
@@ -451,6 +487,9 @@ final class Diagnostics {
                     .append('\n');
             out.append("      ").append(check.detail).append('\n');
             if (!check.fix.isEmpty()) out.append("      fix: ").append(check.fix).append('\n');
+        }
+        if (report.exits != null) {
+            out.append(CrashLog.text(report.exits)).append('\n');
         }
         out.append("\nPROCESSING\n");
         for (String line : report.processing) out.append("  ").append(line).append('\n');

@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.6.0 (versionCode 9) |
+| Version | 1.7.0 (versionCode 10) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -205,6 +205,22 @@ two questions in one screen:
   failing app has something concrete to work from. The whole report shares as
   text, on top of the existing app report.
 
+**Why it closed** is the live part: Android keeps a short history of every process
+exit per app, and from Android 11 this tool reads it for the app you are looking
+at — each exit with its time, the reason (Java crash, native crash, not
+responding, out of memory, stopped by you, package updated…), what that reason
+means in practice, and the system's description when it has one, including the
+stack trace lines. The newest record is also folded into the headline and the
+shared report. Where the phone does not keep the history (Android 10 and older,
+or a device that restricts it) the screen says so instead of showing an empty
+list. The API is reached by reflection, so the build still runs on every version
+this project supports.
+
+**The app's own crashes are recorded too.** An uncaught exception cannot be
+caught after the fact, but it can be recorded on the way out: the app writes the
+trace, lets Android close it as usual, and shows the trace once on the next
+launch with a copy button.
+
 **The compatibility toggle** at the top of the screen is per app and remembered.
 On, the app is treated as prepared for this Android version and version drift is
 an informational note; off (strict), every mismatch counts as a problem and shows
@@ -232,6 +248,14 @@ On a phone with 359 apps that turns a multi-second blank first screen into a lis
 you can scroll while icons fill in.
 
 ## Testing status
+
+### 1.7.0 — crash history
+
+The preview now reads Android's record of why an app actually closed (crash,
+native crash, ANR, low memory, force stop, update), with times, plain-English
+explanations and the system's own description, and includes it in the headline
+and the shared report. This app records its own last crash trace and shows it on
+the next launch. Readings are by reflection and fail closed with an explanation.
 
 ### 1.6.0 — preview & fix, per-app compatibility toggle
 

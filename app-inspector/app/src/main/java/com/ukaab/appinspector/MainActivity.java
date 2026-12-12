@@ -66,6 +66,62 @@ public final class MainActivity extends Activity {
      * happened instead of letting the exception reach the main thread and kill
      * the app. A half-built screen is removed so the user is left where they were.
      */
+    /**
+     * Remembers, and later shows, the reason this app itself died last time.
+     *
+     * <p>An uncaught exception on the main thread is not something an app can
+     * catch after the fact, but it can record it on the way out: the handler here
+     * writes the stack trace, then hands back to Android, which closes the app as
+     * usual. On the next launch the trace is shown once, with a button to copy it.
+     * That is how a crash becomes a sentence instead of a shrug — for this app and
+     * for the person reporting it.
+     */
+    private void installCrashHandler() {
+        final Thread.UncaughtExceptionHandler previous =
+                Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                java.io.StringWriter trace = new java.io.StringWriter();
+                error.printStackTrace(new java.io.PrintWriter(trace));
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString("lastExit", "Thread " + thread.getName() + "\n" + trace)
+                        .putLong("lastExitAt", System.currentTimeMillis())
+                        .apply();
+            } catch (Throwable ignored) {
+                // Recording the crash must never mask it.
+            }
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
+
+    /** Shows the trace from the last crash once, then clears it. */
+    private void reportOwnLastExit() {
+        try {
+            final String trace = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString("lastExit", null);
+            if (trace == null || trace.isEmpty()) return;
+            long when = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("lastExitAt", 0);
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .remove("lastExit").remove("lastExitAt").apply();
+            TextView body = mono(trace, 11, INK);
+            body.setTextIsSelectable(true);
+            body.setPadding(dp(14), dp(12), dp(14), dp(12));
+            body.setBackground(round(0xFFF0EFFF, 12, 0));
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(body);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("App Inspector closed last time")
+                    .setMessage("On " + AppInfoLoader.date(when) + ". This is the trace; copy it "
+                            + "if you are reporting the problem.")
+                    .setView(scroll)
+                    .setPositiveButton("Copy trace", (dialog, which) -> copy(trace))
+                    .setNegativeButton("Close", null)
+                    .show();
+        } catch (Throwable ignored) {
+            // A missing trace is not a problem worth a second crash.
+        }
+    }
+
     void guard(String what, Runnable build) {
         int before = depth;
         try {
@@ -152,6 +208,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installCrashHandler();
         showSystem = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SYSTEM, false);
         getWindow().setStatusBarColor(INK);
         getWindow().setNavigationBarColor(PAPER);
@@ -159,6 +216,7 @@ public final class MainActivity extends Activity {
         buildShell();
         refreshLicence();
         showList();
+        reportOwnLastExit();
         loadApps();
         if (savedInstanceState != null) {
             search.setText(savedInstanceState.getString("query", ""));
@@ -1434,6 +1492,18 @@ public final class MainActivity extends Activity {
         for (Diagnostics.Check fix : report.fixes) {
             body.addView(checkRow(fix));
         }
+        section(body, "Why it closed");
+        if (report.exits == null) {
+            note(body, "The exit history could not be read.");
+        } else if (report.exits.exits.isEmpty()) {
+            note(body, report.exits.note.isEmpty()
+                    ? "No crashes or force-stops recorded for this app." : report.exits.note);
+        } else {
+            for (CrashLog.Exit exit : report.exits.exits) {
+                body.addView(crashRow(exit));
+            }
+        }
+
         section(body, "Processing the APK");
         if (report.processing.isEmpty()) {
             note(body, "No APK output. The file checks could not run on this phone.");
@@ -1450,6 +1520,38 @@ public final class MainActivity extends Activity {
                 + "and would be a way to be attacked, so the preview works from the APK "
                 + "itself: its manifest, its dex, its libraries and the error text its "
                 + "developer left in it.");
+    }
+
+    private View crashRow(CrashLog.Exit exit) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        card.setBackground(round(CARD, 12, 0));
+        int colour = exit.crash ? 0xFFB3261E : MUTED;
+        TextView when = text(exit.time, 11, colour, Typeface.BOLD);
+        when.setPadding(0, dp(2), dp(10), 0);
+        card.addView(when);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(text(exit.reason, 14, INK, Typeface.BOLD));
+        texts.addView(text(exit.plain, 12, MUTED, Typeface.NORMAL));
+        if (!exit.detail.isEmpty()) {
+            TextView detail = mono(exit.detail, 11, INK);
+            detail.setTextIsSelectable(true);
+            detail.setPadding(dp(8), dp(6), dp(8), dp(6));
+            detail.setBackground(round(0xFFF0EFFF, 10, 0));
+            LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            detailParams.topMargin = dp(6);
+            texts.addView(detail, detailParams);
+        }
+        card.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(6);
+        card.setLayoutParams(params);
+        return card;
     }
 
     private View checkRow(Diagnostics.Check check) {
