@@ -177,3 +177,14 @@ jobs:
           path: voice-access-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create voice-local-v0.1.0 \
+            voice-access-android/app/build/outputs/apk/debug/app-debug.apk \
+            --target "$GITHUB_SHA" \
+            --title "Voice Local Android 0.1.0" \
+            --notes "Installable debug preview. Requires Android 13+ with on-device English speech recognition. Enable the Voice Local accessibility service and microphone permission during setup. Not a Google Voice Access release." \
+            --prerelease
