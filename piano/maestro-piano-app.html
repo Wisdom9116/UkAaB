@@ -2319,6 +2319,226 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   padding-bottom: 2px;
 }
 
+/* ============================================================
+   CONTROLS TOGGLE (landscape phone)
+   ============================================================ */
+.btn-controls-toggle {
+  display: none;
+  margin-left: auto;
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .btn-controls-toggle {
+    display: inline-flex;
+    align-self: flex-end;
+  }
+
+  .app {
+    padding: 10px 14px 14px;
+  }
+
+  .masthead {
+    padding: 6px 2px 10px;
+    margin-bottom: 10px;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .brand-mark,
+  .brand-mark svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  .brand-title {
+    font-size: 30px;
+  }
+
+  .brand-tag {
+    margin-top: 4px;
+    font-size: 9px;
+    letter-spacing: 0.22em;
+  }
+
+  .masthead-controls {
+    gap: 10px 14px;
+    align-items: flex-end;
+  }
+
+  .field-inline {
+    min-width: 130px;
+  }
+
+  .field-volume {
+    min-width: 140px;
+  }
+
+  .mode-bar {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    gap: 10px 16px;
+    align-items: center;
+  }
+
+  .mode-group-label {
+    padding-bottom: 8px;
+  }
+
+  .now-playing-value {
+    font-size: 20px;
+  }
+
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+    align-items: start;
+  }
+
+  /* Piano panel stays visible and prominent */
+  .panel-piano {
+    grid-column: span 2;
+    order: 10;
+    padding: 12px 14px 10px;
+    position: sticky;
+    bottom: 6px;
+    z-index: 50;
+    background: linear-gradient(180deg, rgba(45, 33, 24, 0.96), rgba(28, 20, 15, 0.98));
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.35), 0 12px 32px rgba(0,0,0,0.25);
+  }
+
+  .panel-piano .panel-head {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+
+  .panel-piano .panel-title {
+    font-size: 24px;
+  }
+
+  .panel-piano .panel-eyebrow {
+    margin-bottom: 4px;
+  }
+
+  .piano-lid {
+    padding: 10px 10px 10px;
+  }
+
+  .piano-brand-inlay {
+    display: none;
+  }
+
+  .piano-display {
+    min-height: 48px;
+    padding: 10px 16px;
+    grid-template-columns: 120px 1fr 120px;
+  }
+
+  .piano-display-chord {
+    font-size: 20px;
+  }
+
+  .keyboard {
+    height: 180px;
+  }
+
+  .keyboard-duet {
+    height: 140px;
+  }
+
+  .keyboard-hint {
+    display: none;
+  }
+
+  /* Chord and song panels compact */
+  .panel-chords,
+  .panel-songs {
+    order: 1;
+    padding: 14px;
+  }
+
+  .panel-chords .panel-title,
+  .panel-songs .panel-title {
+    font-size: 24px;
+  }
+
+  .panel-chords .panel-head,
+  .panel-songs .panel-head {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+  }
+
+  .song-list {
+    max-height: 220px;
+    min-height: 120px;
+  }
+
+  .song-stage {
+    margin-bottom: 10px;
+    padding: 14px 16px;
+  }
+
+  .song-stage-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 16px;
+  }
+
+  .song-stage-actions {
+    grid-column: span 2;
+  }
+
+  .song-stage-title {
+    font-size: 22px;
+  }
+
+  .footer {
+    padding: 10px 4px 4px;
+  }
+
+  /* When controls are collapsed, hide chord/song panels and song stage */
+  .app.controls-collapsed .panel-chords,
+  .app.controls-collapsed .panel-songs,
+  .app.controls-collapsed .song-stage {
+    display: none;
+  }
+
+  .app.controls-collapsed .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 6px;
+  }
+
+  .app.controls-collapsed .panel-piano {
+    grid-column: span 1;
+  }
+}
+
+/* Even shorter landscape (small phones) */
+@media (max-height: 420px) and (orientation: landscape) {
+  .keyboard {
+    height: 160px;
+  }
+  .keyboard-duet {
+    height: 120px;
+  }
+  .piano-display {
+    grid-template-columns: 100px 1fr 100px;
+    padding: 8px 12px;
+    min-height: 42px;
+  }
+  .piano-display-chord {
+    font-size: 18px;
+  }
+  .piano-lid {
+    padding: 8px 8px 8px;
+  }
+  .panel-piano {
+    padding: 10px 10px 8px;
+  }
+  .brand-tag {
+    display: none;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -2464,6 +2684,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
           <span class="now-playing-value" id="nowPlayingValue">—</span>
         </div>
       </div>
+
+      <button class="btn-toggle btn-controls-toggle" id="controlsToggle" type="button" aria-pressed="true" aria-controls="controlsDrawer" title="Show or hide controls">
+        <span class="btn-toggle-dot"></span>
+        <span class="btn-toggle-text">Controls</span>
+      </button>
     </div>
     <!-- ============================================================
          WORKSPACE
@@ -6032,6 +6257,17 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
       dom.displayChord.textContent = formatChordSymbol(state.chordRoot, state.chordType);
     });
 
+    // Landscape controls toggle
+    const controlsToggle = document.getElementById('controlsToggle');
+    if (controlsToggle) {
+      controlsToggle.addEventListener('click', () => {
+        const app = document.getElementById('app');
+        const collapsed = app.classList.toggle('controls-collapsed');
+        controlsToggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
+        controlsToggle.querySelector('.btn-toggle-text').textContent = collapsed ? 'Show controls' : 'Controls';
+      });
+    }
+
     // Unlock audio on first gesture (mobile Safari etc.)
     const unlock = () => {
       AudioEngine.ensure();
@@ -6096,6 +6332,45 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
       dom.displayChord.textContent = formatChordSymbol(defaultSong.progression[0].root, defaultSong.progression[0].type);
       dom.displayNotes.textContent = getChordNotesForDisplay(defaultSong.progression[0].root, defaultSong.progression[0].type).join('  ');
     }
+
+    // On compact landscape screens (phones rotated sideways), start with controls
+    // collapsed so the keyboard is immediately playable. The user can tap "Show controls".
+    const compactLandscapeQuery = window.matchMedia('(max-height: 560px) and (orientation: landscape)');
+    const applyCompactLandscape = (isCompact) => {
+      const app = document.getElementById('app');
+      const controlsToggle = document.getElementById('controlsToggle');
+      if (isCompact) {
+        app.classList.add('controls-collapsed');
+        if (controlsToggle) {
+          controlsToggle.setAttribute('aria-pressed', 'false');
+          const label = controlsToggle.querySelector('.btn-toggle-text');
+          if (label) label.textContent = 'Show controls';
+        }
+      } else {
+        app.classList.remove('controls-collapsed');
+        if (controlsToggle) {
+          controlsToggle.setAttribute('aria-pressed', 'true');
+          const label = controlsToggle.querySelector('.btn-toggle-text');
+          if (label) label.textContent = 'Controls';
+        }
+      }
+    };
+    if (compactLandscapeQuery.matches) {
+      applyCompactLandscape(true);
+    }
+    // Auto-adjust when the user rotates the device
+    const onOrientationChange = () => {
+      applyCompactLandscape(compactLandscapeQuery.matches);
+    };
+    if (compactLandscapeQuery.addEventListener) {
+      compactLandscapeQuery.addEventListener('change', onOrientationChange);
+    } else if (compactLandscapeQuery.addListener) {
+      compactLandscapeQuery.addListener(onOrientationChange);
+    }
+    window.addEventListener('orientationchange', () => {
+      // small delay so viewport dimensions settle
+      setTimeout(() => applyCompactLandscape(window.matchMedia('(max-height: 560px) and (orientation: landscape)').matches), 150);
+    });
 
     // Show a friendly ready message in console
     console.info('Maestro piano ready.');

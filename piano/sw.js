@@ -1,5 +1,5 @@
 /* Maestro PWA service worker */
-const CACHE_NAME = 'maestro-piano-v1';
+const CACHE_NAME = 'maestro-piano-v2';
 const APP_SHELL = [
   './',
   './index.html',

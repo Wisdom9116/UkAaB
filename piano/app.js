@@ -3220,6 +3220,17 @@
       dom.displayChord.textContent = formatChordSymbol(state.chordRoot, state.chordType);
     });
 
+    // Landscape controls toggle
+    const controlsToggle = document.getElementById('controlsToggle');
+    if (controlsToggle) {
+      controlsToggle.addEventListener('click', () => {
+        const app = document.getElementById('app');
+        const collapsed = app.classList.toggle('controls-collapsed');
+        controlsToggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
+        controlsToggle.querySelector('.btn-toggle-text').textContent = collapsed ? 'Show controls' : 'Controls';
+      });
+    }
+
     // Unlock audio on first gesture (mobile Safari etc.)
     const unlock = () => {
       AudioEngine.ensure();
@@ -3284,6 +3295,45 @@
       dom.displayChord.textContent = formatChordSymbol(defaultSong.progression[0].root, defaultSong.progression[0].type);
       dom.displayNotes.textContent = getChordNotesForDisplay(defaultSong.progression[0].root, defaultSong.progression[0].type).join('  ');
     }
+
+    // On compact landscape screens (phones rotated sideways), start with controls
+    // collapsed so the keyboard is immediately playable. The user can tap "Show controls".
+    const compactLandscapeQuery = window.matchMedia('(max-height: 560px) and (orientation: landscape)');
+    const applyCompactLandscape = (isCompact) => {
+      const app = document.getElementById('app');
+      const controlsToggle = document.getElementById('controlsToggle');
+      if (isCompact) {
+        app.classList.add('controls-collapsed');
+        if (controlsToggle) {
+          controlsToggle.setAttribute('aria-pressed', 'false');
+          const label = controlsToggle.querySelector('.btn-toggle-text');
+          if (label) label.textContent = 'Show controls';
+        }
+      } else {
+        app.classList.remove('controls-collapsed');
+        if (controlsToggle) {
+          controlsToggle.setAttribute('aria-pressed', 'true');
+          const label = controlsToggle.querySelector('.btn-toggle-text');
+          if (label) label.textContent = 'Controls';
+        }
+      }
+    };
+    if (compactLandscapeQuery.matches) {
+      applyCompactLandscape(true);
+    }
+    // Auto-adjust when the user rotates the device
+    const onOrientationChange = () => {
+      applyCompactLandscape(compactLandscapeQuery.matches);
+    };
+    if (compactLandscapeQuery.addEventListener) {
+      compactLandscapeQuery.addEventListener('change', onOrientationChange);
+    } else if (compactLandscapeQuery.addListener) {
+      compactLandscapeQuery.addListener(onOrientationChange);
+    }
+    window.addEventListener('orientationchange', () => {
+      // small delay so viewport dimensions settle
+      setTimeout(() => applyCompactLandscape(window.matchMedia('(max-height: 560px) and (orientation: landscape)').matches), 150);
+    });
 
     // Show a friendly ready message in console
     console.info('Maestro piano ready.');
