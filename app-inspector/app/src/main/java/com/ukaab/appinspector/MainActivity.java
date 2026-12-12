@@ -746,7 +746,7 @@ public final class MainActivity extends Activity {
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             row.addView(name);
-            String kind = entry.compiled ? "bytecode · class list"
+            String kind = entry.compiled ? "bytecode · edit names"
                     : PackageFiles.editable(entry.path) ? "text · can edit" : "binary";
             row.addView(text(AppInfoLoader.size(entry.size) + "  ·  " + kind,
                     11, MUTED, Typeface.NORMAL));
@@ -828,13 +828,17 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 content.setText(result.note.isEmpty() ? result.text
                         : result.note + "\n\n" + result.text);
-                if (result.binary && !PackageFiles.editable(entry.path)) {
-                    copy.setVisibility(View.GONE);
-                    edit.setVisibility(View.GONE);
-                } else if (PackageFiles.editable(entry.path)) {
+                if (PackageFiles.editable(entry.path)) {
                     copy.setVisibility(View.GONE);
                     edit.setVisibility(View.VISIBLE);
-                    edit.setOnClickListener(v -> editInApk(app, entry, result.text));
+                    edit.setText(entry.compiled ? "Edit dex" : "Edit file");
+                    edit.setOnClickListener(v -> {
+                        if (entry.compiled) editDex(app.packageName, entry);
+                        else editInApk(app, entry, result.text);
+                    });
+                } else if (result.binary) {
+                    copy.setVisibility(View.GONE);
+                    edit.setVisibility(View.GONE);
                 }
             });
         });
@@ -929,6 +933,170 @@ public final class MainActivity extends Activity {
                 }
             });
         });
+    }
+
+    /**
+     * Edits the string table of a classes*.dex and repacks the APK around it.
+     *
+     * <p>This is the closest a phone can get to "editing the compiled code"
+     * without a compiler: every class name, method name and string constant is
+     * in one table, and the table is text. The screen says exactly that, and says
+     * what is out of reach (the instruction stream), rather than pretending.
+     */
+    void editDex(String packageName, PackageFiles.Entry entry) {
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(PAPER);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView title = text("Edit " + entry.path, 15, 0xFFFFFFFF, Typeface.BOLD);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        bar.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView save = text("Repack", 14, 0xFF9BE7E2, Typeface.BOLD);
+        save.setPadding(dp(12), dp(10), dp(6), dp(10));
+        bar.addView(save);
+        column.addView(bar);
+
+        TextView help = text("One line per string: index, a tab, then the text. Class names "
+                + "(Lcom/example/Foo;), method names, type descriptors and message strings all "
+                + "live here, so renaming a line renames it everywhere in the compiled code. "
+                + "\\nDo not delete or renumber lines, and leave the count alone: clear a line's "
+                + "text instead. \\nWhat this cannot do: change the instructions inside a method "
+                + "— that needs a compiler, which a phone does not have.",
+                11, MUTED, Typeface.NORMAL);
+        help.setPadding(dp(14), dp(10), dp(14), dp(8));
+        column.addView(help);
+
+        EditText editor = new EditText(this);
+        editor.setText("Reading the dex…");
+        editor.setTextSize(11);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setGravity(Gravity.TOP | Gravity.START);
+        editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setBackgroundColor(0xFFFCFBFF);
+        editor.setPadding(dp(10), dp(10), dp(10), dp(10));
+        holder(editor);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(editor, new android.widget.ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setPadding(dp(12), dp(6), dp(12), dp(12));
+        TextView repack = text("Save & repack APK", 14, 0xFFFFFFFF, Typeface.BOLD);
+        repack.setGravity(Gravity.CENTER);
+        repack.setPadding(0, dp(12), 0, dp(12));
+        repack.setBackground(chip(this, TEAL, dp(14)));
+        actions.addView(repack, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView find = text("Find", 14, INK, Typeface.BOLD);
+        find.setGravity(Gravity.CENTER);
+        find.setPadding(0, dp(12), 0, dp(12));
+        find.setBackground(chip(this, 0xFFEDEBFF, dp(14)));
+        LinearLayout.LayoutParams findParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        findParams.leftMargin = dp(8);
+        actions.addView(find, findParams);
+        column.addView(actions);
+
+        screen.addView(column);
+        overlay(screen, null);
+        back.setOnClickListener(v -> onBackPressed());
+
+        final PackageFiles.DexEdit[] open = new PackageFiles.DexEdit[1];
+        final String[] shown = new String[1];
+        safely("Opening " + entry.path, () -> {
+            final PackageFiles.Content content = PackageFiles.read(this, packageName,
+                    entry.path);
+            final PackageFiles.DexEdit edit = PackageFiles.DexEdit.open(content.bytes);
+            runOnUiThread(() -> {
+                open[0] = edit;
+                if (!edit.error.isEmpty()) {
+                    editor.setText("");
+                    editor.setHint(edit.error);
+                    repack.setVisibility(View.GONE);
+                    return;
+                }
+                editor.setText(edit.text);
+                shown[0] = edit.text;
+                help.setText(help.getText() + "\n" + edit.count + " strings in this file."
+                        + (edit.text.startsWith("# ") ? " Only the head is listed; the rest keep "
+                        + "their original text when you repack." : ""));
+            });
+        });
+
+        find.setOnClickListener(v -> {
+            if (open[0] == null || shown[0] == null) return;
+            final EditText query = new EditText(this);
+            query.setHint("Text to find, e.g. MainActivity");
+            query.setSingleLine(true);
+            holder(query);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Find in " + entry.path)
+                    .setView(query)
+                    .setPositiveButton("Find", (dialog, which) -> {
+                        String needle = query.getText().toString();
+                        if (needle.isEmpty()) return;
+                        int at = shown[0].indexOf(needle.toUpperCase(java.util.Locale.ROOT));
+                        if (at < 0) at = shown[0].indexOf(needle);
+                        if (at < 0) {
+                            Toast.makeText(this, "Not in this dex", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        int lineStart = shown[0].lastIndexOf('\n', at) + 1;
+                        int line = 1;
+                        for (int i = 0; i < lineStart; i++) if (shown[0].charAt(i) == '\n') line++;
+                        editor.setSelection(Math.min(at, editor.getText().length()));
+                        editor.requestFocus();
+                        Toast.makeText(this, "Match on line " + line, Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+
+        repack.setOnClickListener(v -> {
+            if (open[0] == null || !open[0].error.isEmpty()) return;
+            String edited = editor.getText().toString();
+            Toast.makeText(this, "Repacking with your dex change…", Toast.LENGTH_SHORT).show();
+            safely("Repacking", () -> {
+                try {
+                    byte[] patched = open[0].apply(edited);
+                    final java.io.File apk = PackageFiles.repack(this, packageName,
+                            entry.path, patched);
+                    runOnUiThread(() -> {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("application/vnd.android.package-archive");
+                        send.putExtra(Intent.EXTRA_STREAM, Zips.shareApk(this, apk));
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(send, "Share patched APK"));
+                    });
+                } catch (java.io.IOException error) {
+                    final String message = error.getMessage();
+                    runOnUiThread(() -> new android.app.AlertDialog.Builder(this)
+                            .setTitle("Not repacked")
+                            .setMessage(message == null ? "The dex could not be written."
+                                    : message)
+                            .setPositiveButton("OK", null)
+                            .show());
+                }
+            });
+        });
+    }
+
+    /** Keeps long text out of the way of autofill and suggestions. */
+    private void holder(EditText field) {
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
     }
 
     private void openStudio() {

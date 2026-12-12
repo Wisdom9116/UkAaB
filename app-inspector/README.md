@@ -52,6 +52,15 @@ manifest, `resources.arsc` and every `classes*.dex`.
   are not in the APK. The decoder is bounds-checked and never throws: on a file it
   cannot parse it falls back to the readable strings with a note, so tapping a dex
   can't take the app down.
+- **Dex is editable too.** *Edit dex* opens the file's **string table** — every
+  class name, method name, field name, type descriptor and string constant in the
+  file, one `index<TAB>text` line each, with *Find*. Change a line, tap
+  *Save & repack APK*, and the app writes a new dex (fresh string_data block,
+  repointed `string_ids`, updated map/header sizes, recomputed SHA-1 and Adler-32),
+  re-reads it to prove it still parses, stores it uncompressed in a copy of the APK
+  and shares it. Renaming `Lcom/example/Old;` to `Lcom/example/New;` really does
+  rename it in the compiled code. The instruction stream inside a method is still
+  out of reach — that needs a compiler, not a text field — and the screen says so.
 - **Compiled resources** (`AndroidManifest.xml`, `res/*`) are binary XML/ARSC; the
   readable strings inside are extracted, and the app's own manifest is already
   shown decoded on the detail screen.
@@ -140,7 +149,7 @@ app-inspector/
 
 ## Testing status
 
-### 1.3.0 — dex crash and read-only files
+### 1.3.0 — dex crash, read-only files, editable dex
 
 Two things were broken in 1.2.0. Tapping a `classes*.dex` could kill the app:
 the dex parser read its tables from hard-coded header positions rather than the
@@ -153,7 +162,12 @@ names resolved) and a truncated, random and zeroed copy.
 
 Files in the Studio were readable but not editable. Text entries now carry an
 **Edit** action with a full-screen editor and **Save & repack APK**, which writes
-a modified unsigned copy of the APK to the exports folder and shares it.
+a modified unsigned copy of the APK to the exports folder and shares it. Dex files
+go further: their string table (class names, method names, string constants) is
+editable, and saving rewrites the dex and repacks the APK around it. That path was
+tested on a real dex — round-tripping 1277 strings through *open → apply* produces
+a file that androguard still parses (109 classes, 806 methods) and that D8
+re-compiles.
 
 ### 1.0.1 — fixes "Studio does nothing"
 
