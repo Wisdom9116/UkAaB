@@ -635,6 +635,28 @@ public final class MainActivity extends Activity {
                 () -> content.removeView(overlay)).start();
     }
 
+    /** Runs APK work off the UI thread and reports any failure instead of dying. */
+    private void safely(String what, Runnable task) {
+        new Thread(() -> {
+            try {
+                task.run();
+            } catch (Throwable error) {
+                final String message = what + " failed\n\n" + error;
+                runOnUiThread(() -> {
+                    try {
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle("Something went wrong")
+                                .setMessage(message)
+                                .setPositiveButton("OK", null)
+                                .show();
+                    } catch (Throwable ignored) {
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }, "apk-work").start();
+    }
+
     /** Browses the files inside any installed app's APK. */
     private void openFiles(AppInfoLoader.Item app) {
         FrameLayout screen = new FrameLayout(this);
@@ -674,7 +696,7 @@ public final class MainActivity extends Activity {
         overlay(screen, null);
         back.setOnClickListener(v -> onBackPressed());
 
-        new Thread(() -> {
+        safely("Reading files", () -> {
             final PackageFiles.Result result = PackageFiles.list(this, app.packageName);
             runOnUiThread(() -> {
                 if (!result.error.isEmpty()) {
@@ -692,7 +714,7 @@ public final class MainActivity extends Activity {
                 files.setOnItemClickListener((parent, view, position, id) ->
                         openFile(app, result.entries.get(position)));
             });
-        }, "apk-files").start();
+        });
     }
 
     private final class FilesAdapter extends BaseAdapter {
@@ -724,10 +746,10 @@ public final class MainActivity extends Activity {
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             row.addView(name);
-            String kind = entry.compiled ? "bytecode" : entry.path.substring(
-                    entry.path.lastIndexOf('/') + 1);
-            row.addView(text(AppInfoLoader.size(entry.size) + "  ·  " + (entry.compiled ?
-                    "decompile to class list" : kind), 11, MUTED, Typeface.NORMAL));
+            String kind = entry.compiled ? "bytecode · class list"
+                    : PackageFiles.editable(entry.path) ? "text · can edit" : "binary";
+            row.addView(text(AppInfoLoader.size(entry.size) + "  ·  " + kind,
+                    11, MUTED, Typeface.NORMAL));
             LinearLayout wrap = new LinearLayout(MainActivity.this);
             wrap.setPadding(dp(8), dp(2), dp(8), dp(2));
             wrap.addView(row, new LinearLayout.LayoutParams(
@@ -766,6 +788,16 @@ public final class MainActivity extends Activity {
 
         LinearLayout actions = new LinearLayout(this);
         actions.setPadding(dp(12), dp(8), dp(12), dp(12));
+        TextView edit = text("Edit file", 14, INK, Typeface.BOLD);
+        edit.setGravity(Gravity.CENTER);
+        edit.setPadding(0, dp(12), 0, dp(12));
+        edit.setBackground(chip(this, 0xFFFFF1D6, dp(14)));
+        edit.setVisibility(View.GONE);
+        LinearLayout.LayoutParams editParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        editParams.leftMargin = dp(8);
+        actions.addView(edit, editParams);
+
         TextView copy = text("Copy text", 14, 0xFFFFFFFF, Typeface.BOLD);
         copy.setGravity(Gravity.CENTER);
         copy.setPadding(0, dp(12), 0, dp(12));
@@ -791,11 +823,112 @@ public final class MainActivity extends Activity {
         overlay(screen, null);
         back.setOnClickListener(v -> onBackPressed());
 
-        new Thread(() -> {
+        safely("Reading " + entry.path, () -> {
             final PackageFiles.Content result = PackageFiles.read(this, app.packageName, entry.path);
-            runOnUiThread(() -> content.setText(result.note.isEmpty()
-                    ? result.text : result.note + "\n\n" + result.text));
-        }, "apk-file").start();
+            runOnUiThread(() -> {
+                content.setText(result.note.isEmpty() ? result.text
+                        : result.note + "\n\n" + result.text);
+                if (result.binary && !PackageFiles.editable(entry.path)) {
+                    copy.setVisibility(View.GONE);
+                    edit.setVisibility(View.GONE);
+                } else if (PackageFiles.editable(entry.path)) {
+                    copy.setVisibility(View.GONE);
+                    edit.setVisibility(View.VISIBLE);
+                    edit.setOnClickListener(v -> editInApk(app, entry, result.text));
+                }
+            });
+        });
+    }
+
+    /** Edits a text file inside an installed app, then repacks the APK. */
+    private void editInApk(AppInfoLoader.Item app, PackageFiles.Entry entry, String text) {
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(PAPER);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView title = text("Edit " + entry.path.substring(entry.path.lastIndexOf('/') + 1),
+                15, 0xFFFFFFFF, Typeface.BOLD);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        bar.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView save = text("Save", 14, 0xFF9BE7E2, Typeface.BOLD);
+        save.setPadding(dp(12), dp(10), dp(6), dp(10));
+        bar.addView(save);
+        column.addView(bar);
+
+        EditText editor = new EditText(this);
+        editor.setText(text);
+        editor.setTextSize(13);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setGravity(Gravity.TOP | Gravity.START);
+        editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setBackgroundColor(0xFFFCFBFF);
+        editor.setPadding(dp(12), dp(12), dp(12), dp(12));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(editor, new android.widget.ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        TextView warning = text("Saving repacks the APK with your change into " +
+                "exports/" + app.packageName + "-patched.apk. It is unsigned, so Android will not " +
+                "install it over the original — it is for study, sharing or re-signing elsewhere.",
+                11, MUTED, Typeface.NORMAL);
+        warning.setPadding(dp(14), dp(8), dp(14), dp(4));
+        column.addView(warning);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setPadding(dp(12), dp(6), dp(12), dp(12));
+        TextView repack = text("Save & repack APK", 14, 0xFFFFFFFF, Typeface.BOLD);
+        repack.setGravity(Gravity.CENTER);
+        repack.setPadding(0, dp(12), 0, dp(12));
+        repack.setBackground(chip(this, TEAL, dp(14)));
+        actions.addView(repack, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView nothing = text("Cancel", 14, INK, Typeface.BOLD);
+        nothing.setGravity(Gravity.CENTER);
+        nothing.setPadding(0, dp(12), 0, dp(12));
+        nothing.setBackground(chip(this, 0xFFEDEBFF, dp(14)));
+        LinearLayout.LayoutParams nothingParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        nothingParams.leftMargin = dp(8);
+        actions.addView(nothing, nothingParams);
+        column.addView(actions);
+
+        screen.addView(column);
+        overlay(screen, null);
+        back.setOnClickListener(v -> onBackPressed());
+        nothing.setOnClickListener(v -> onBackPressed());
+        repack.setOnClickListener(v -> {
+            String edited = editor.getText().toString();
+            Toast.makeText(this, "Repacking…", Toast.LENGTH_SHORT).show();
+            safely("Repacking", () -> {
+                try {
+                    final java.io.File apk = PackageFiles.repack(this, app.packageName,
+                            entry.path, edited);
+                    runOnUiThread(() -> {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("application/vnd.android.package-archive");
+                        send.putExtra(Intent.EXTRA_STREAM, Zips.shareApk(this, apk));
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(send, "Share patched APK"));
+                    });
+                } catch (java.io.IOException error) {
+                    runOnUiThread(() -> Toast.makeText(this, "Repack failed: "
+                            + error.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            });
+        });
     }
 
     private void openStudio() {

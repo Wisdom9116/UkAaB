@@ -525,7 +525,9 @@ final class Studio {
             name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             row.addView(name);
             row.addView(label(AppInfoLoader.size(entry.size) + (entry.compiled
-                    ? "  ·  bytecode" : ""), 11, MainActivity.MUTED, Typeface.NORMAL));
+                    ? "  ·  bytecode · class list" : PackageFiles.editable(entry.path)
+                    ? "  ·  text · can edit" : "  ·  binary"), 11, MainActivity.MUTED,
+                    Typeface.NORMAL));
             LinearLayout wrap = new LinearLayout(activity);
             wrap.setPadding(dp(8), dp(2), dp(8), dp(2));
             wrap.addView(row, new LinearLayout.LayoutParams(
@@ -619,6 +621,12 @@ final class Studio {
         });
         LinearLayout actions = new LinearLayout(activity);
         actions.setPadding(dp(12), 8, dp(12), 12);
+        if (PackageFiles.editable(entry.path)) {
+            TextView edit = action("Edit", 0xFFFFF1D6, () -> editApkFile(entry), MainActivity.INK);
+            LinearLayout.LayoutParams params = weight(1);
+            params.rightMargin = dp(8);
+            actions.addView(edit, params);
+        }
         actions.addView(copy, weight(1));
         column.addView(actions);
         screen.addView(column);
@@ -629,6 +637,64 @@ final class Studio {
             activity.runOnUiThread(() -> body.setText(content.note.isEmpty()
                     ? content.text : content.note + "\n\n" + content.text));
         }, "studio-file").start();
+    }
+
+    /** Edits a text file inside the app's APK and exports a repacked copy. */
+    private void editApkFile(PackageFiles.Entry entry) {
+        FrameLayout screen = new FrameLayout(activity);
+        screen.setBackgroundColor(MainActivity.PAPER);
+        LinearLayout column = new LinearLayout(activity);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(MainActivity.INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = label("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, size(dp(44), dp(44)));
+        bar.addView(label("Edit · " + entry.path, 14, 0xFFFFFFFF, Typeface.BOLD), weight(1));
+        column.addView(bar);
+        EditText editor = new EditText(activity);
+        editor.setTextSize(13);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setGravity(Gravity.TOP | Gravity.START);
+        editor.setBackgroundColor(0xFFFCFBFF);
+        editor.setPadding(dp(12), dp(12), dp(12), dp(12));
+        editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(editor);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setPadding(dp(12), 8, dp(12), 12);
+        TextView save = action("Save & export repacked APK", MainActivity.TEAL, () -> {
+            try {
+                File patched = PackageFiles.repack(activity, currentPackage, entry.path,
+                        editor.getText().toString());
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/vnd.android.package-archive");
+                send.putExtra(Intent.EXTRA_STREAM, Zips.share(activity, patched));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                activity.startActivity(Intent.createChooser(send, "Share patched APK"));
+            } catch (Exception error) {
+                toast("Repack failed: " + error.getMessage());
+            }
+        });
+        actions.addView(save, weight(1));
+        column.addView(actions);
+        screen.addView(column);
+        ((MainActivity) activity).overlay(screen, null);
+        back.setOnClickListener(v -> activity.onBackPressed());
+        new Thread(() -> {
+            final PackageFiles.Content content = PackageFiles.read(activity, currentPackage,
+                    entry.path);
+            activity.runOnUiThread(() -> {
+                editor.setText(content.text);
+                if (!content.note.isEmpty()) toast(content.note);
+            });
+        }, "studio-edit").start();
     }
 
     private void reload(WebView web) {

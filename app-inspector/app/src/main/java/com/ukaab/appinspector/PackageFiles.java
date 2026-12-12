@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Reads the files inside another app's APK: what it ships in assets/, res/ and
@@ -119,6 +121,10 @@ final class PackageFiles {
         Content content = new Content();
         String[] parts = path.split(":");
         String entryName = parts.length > 1 ? parts[parts.length - 1] : path;
+        if (entryName.startsWith("assets/") || entryName.startsWith("res/")
+                || entryName.startsWith("lib/") || entryName.contains(".dex")) {
+            // Already a full path inside the zip.
+        }
         String apk = apkPath(context, packageName);
         if (apk.isEmpty()) {
             content.note = "The APK is not readable on this device.";
@@ -170,6 +176,61 @@ final class PackageFiles {
         return content;
     }
 
+    /** True when the entry is text we can open in the editor, not just read. */
+    static boolean editable(String path) {
+        String lower = path.toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".html") || lower.endsWith(".js") || lower.endsWith(".css")
+                || lower.endsWith(".json") || lower.endsWith(".txt") || lower.endsWith(".xml")
+                || lower.endsWith(".svg") || lower.endsWith(".csv") || lower.endsWith(".md")
+                || lower.endsWith(".properties") || lower.endsWith(".yml")
+                || lower.endsWith(".yaml") || lower.endsWith(".ts") || lower.endsWith(".license")
+                || lower.endsWith(".ini") || lower.endsWith(".cfg");
+    }
+
+    /**
+     * Repacks the APK with one asset replaced, writes it to the exports folder
+     * and returns the file. Package signatures and dex are untouched, but the
+     * result is no longer signed, so it is a study/patch artifact rather than
+     * something Android will install.
+     */
+    static File repack(Context context, String packageName, String entryPath, String text)
+            throws IOException {
+        String apk = apkPath(context, packageName);
+        if (apk.isEmpty()) throw new IOException("The APK is not readable on this device");
+        String entryName = entryPath.split(":")[0].trim();
+        File out = new File(Zips.exportsDir(context),
+                packageName + "-patched.apk");
+        try (ZipFile zip = new ZipFile(new File(apk));
+             ZipOutputStream sink = new ZipOutputStream(new FileOutputStream(out))) {
+            java.util.Enumeration<? extends ZipEntry> entries = zip.entries();
+            boolean replaced = false;
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                ZipEntry copy = new ZipEntry(entry.getName());
+                copy.setTime(entry.getTime());
+                sink.putNextEntry(copy);
+                boolean isTarget = entry.getName().equals(entryName);
+                if (isTarget) {
+                    sink.write(text.getBytes(StandardCharsets.UTF_8));
+                    replaced = true;
+                } else {
+                    try (InputStream in = zip.getInputStream(entry)) {
+                        byte[] buffer = new byte[32 * 1024];
+                        int read;
+                        while ((read = in.read(buffer)) > 0) sink.write(buffer, 0, read);
+                    }
+                }
+                sink.closeEntry();
+            }
+            if (!replaced) {
+                sink.putNextEntry(new ZipEntry(entryName));
+                sink.write(text.getBytes(StandardCharsets.UTF_8));
+                sink.closeEntry();
+            }
+        }
+        return out;
+    }
+
     private static String describe(String name, byte[] bytes) {
         StringBuilder out = new StringBuilder();
         out.append(name).append('\n');
@@ -190,68 +251,112 @@ final class PackageFiles {
         return odd < limit / 100 + 1;
     }
 
-    /** A very small dex reader: header, strings, class names and method names. */
+    /**
+     * A small, crash-proof dex reader. Every field is bounds-checked against the
+     * real byte length before use: a malformed or truncated dex must never be
+     * able to throw out of here (an exception on a background thread would take
+     * the whole app down), so the whole parse is guarded and reports what it did.
+     */
     static final class Dex {
-        static String dump(byte[] dex) {
-            if (dex.length < 112) return "Not a dex file.";
-            ByteBuffer buffer = ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN);
-            int stringIds = buffer.getInt(56);
-            int stringOff = buffer.getInt(60);
-            int typeIds = buffer.getInt(64);
-            int typeOff = buffer.getInt(68);
-            // Header: string, type, proto, field, method and class-def ids each
-            // occupy a (count, offset) pair from byte 56 onwards.
-            int methodIds = buffer.getInt(88);
-            int methodOff = buffer.getInt(92);
-            int classDefsSize = buffer.getInt(96);
-            int classDefs = buffer.getInt(100);
+        // Header offsets of the (count, first-offset) pairs, in dex order.
+        private static final int STRING_IDS_SIZE = 56, STRING_IDS_OFF = 60;
+        // types: 64/68 · protos: 72/76 · fields: 80/84 · methods: 88/92 · classes: 96/100
+        private static final int TYPE_IDS_SIZE = 64, TYPE_IDS_OFF = 68;
+        private static final int METHOD_IDS_SIZE = 88, METHOD_IDS_OFF = 92;
+        private static final int CLASS_DEFS_SIZE = 96, CLASS_DEFS_OFF = 100;
 
-            String[] strings = new String[Math.min(stringIds, 100000)];
+        static String dump(byte[] dex) {
+            try {
+                return parse(dex);
+            } catch (Throwable error) {
+                return "Could not decode this dex file (" + error.getClass().getSimpleName() +
+                        "). The raw strings it contains are shown below.\n\n" +
+                        Strings.extract(dex);
+            }
+        }
+
+        private static String parse(byte[] dex) {
+            if (dex == null || dex.length < 112) return "Not a dex file.";
+            ByteBuffer buffer = ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN);
+            int stringCount = clamp(buffer.getInt(STRING_IDS_SIZE), dex.length / 4);
+            int stringOff = buffer.getInt(STRING_IDS_OFF);
+            int typeCount = clamp(buffer.getInt(TYPE_IDS_SIZE), dex.length / 4);
+            int typeOff = buffer.getInt(TYPE_IDS_OFF);
+            int methodCount = clamp(buffer.getInt(METHOD_IDS_SIZE), dex.length / 8);
+            int methodOff = buffer.getInt(METHOD_IDS_OFF);
+            int classCount = clamp(buffer.getInt(CLASS_DEFS_SIZE), dex.length / 32);
+            int classOff = buffer.getInt(CLASS_DEFS_OFF);
+
+            StringBuilder out = new StringBuilder();
+            out.append(classCount).append(" classes · ").append(methodCount)
+                    .append(" methods · ").append(stringCount).append(" strings\n\n");
+
+            String[] strings = new String[Math.min(stringCount, 60000)];
             for (int i = 0; i < strings.length; i++) {
-                strings[i] = string(buffer, buffer.getInt(stringOff + i * 4));
+                int at = stringOff + i * 4;
+                strings[i] = at + 4 <= dex.length
+                        ? string(buffer, buffer.getInt(at), dex.length) : "?";
             }
             List<String> types = new ArrayList<>();
-            for (int i = 0; i < Math.min(typeIds, 20000); i++) {
-                int index = buffer.getInt(typeOff + i * 4);
-                types.add(index >= 0 && index < strings.length ? strings[index] : "?");
+            for (int i = 0; i < Math.min(typeCount, 20000); i++) {
+                int at = typeOff + i * 4;
+                int index = at + 4 <= dex.length ? buffer.getInt(at) : -1;
+                if (index < 0) index = at + 4 <= dex.length ? buffer.getShort(at) & 0xFFFF : -1;
+                types.add(index >= 0 && index < strings.length && strings[index] != null
+                        ? strings[index] : "?");
             }
-            StringBuilder out = new StringBuilder();
-            out.append("classes ").append(classDefsSize)
-                    .append(" · methods ").append(methodIds)
-                    .append(" · strings ").append(stringIds).append("\n\n");
 
             out.append("CLASSES\n");
             int shown = 0;
-            for (int i = 0; i < Math.min(classDefsSize, 300); i++) {
-                int classIndex = buffer.getInt(classDefs + i * 32);
-                if (classIndex < 0 || classIndex >= types.size()) continue;
-                out.append("  ").append(types.get(classIndex)).append('\n');
+            for (int i = 0; i < Math.min(classCount, 400); i++) {
+                int at = classOff + i * 32;
+                if (at + 4 > dex.length) break;
+                int typeIndex = buffer.getInt(at);
+                if (typeIndex < 0 || typeIndex >= types.size()) continue;
+                out.append("  ").append(types.get(typeIndex)).append('\n');
                 shown++;
             }
-            if (classDefsSize > shown) out.append("  … ").append(classDefsSize - shown).append(" more\n");
+            if (classCount > shown) out.append("  … ").append(classCount - shown).append(" more\n");
 
-            out.append("\nMETHODS (first 200)\n");
-            for (int i = 0; i < Math.min(methodIds, 200); i++) {
-                int classIndex = buffer.getShort(methodOff + i * 8) & 0xFFFF;
-                int nameIndex = buffer.getInt(methodOff + i * 8 + 4);
+            out.append("\nMETHODS (first 300)\n");
+            int methods = 0;
+            for (int i = 0; i < methodCount && methods < 300; i++) {
+                int at = methodOff + i * 8;
+                if (at + 8 > dex.length) break;
+                int classIndex = buffer.getShort(at) & 0xFFFF;
+                int nameIndex = buffer.getInt(at + 4);
                 String owner = classIndex < types.size() ? types.get(classIndex) : "?";
-                String name = nameIndex < strings.length ? strings[nameIndex] : "?";
+                String name = nameIndex >= 0 && nameIndex < strings.length
+                        && strings[nameIndex] != null ? strings[nameIndex] : "?";
+                if ("?".equals(owner) && "?".equals(name)) continue;
                 out.append("  ").append(owner).append("->").append(name).append('\n');
+                methods++;
             }
+            if (methods == 0) out.append("  (method names unavailable in this dex)\n");
             return out.toString();
         }
 
-        private static String string(ByteBuffer buffer, int offset) {
+        private static int clamp(int value, int max) {
+            if (value < 0) return 0;
+            return Math.min(value, Math.max(max, 0));
+        }
+
+        private static String string(ByteBuffer buffer, int offset, int length) {
             try {
+                if (offset < 0 || offset >= length) return "?";
                 int at = offset;
-                // uleb128 length, then modified UTF-8 bytes ending in NUL
-                int length = 0, shift = 0, value;
+                int size = 0, shift = 0, value;
                 do {
+                    if (at >= length) return "?";
                     value = buffer.get(at++) & 0xFF;
-                    length |= (value & 0x7F) << shift;
+                    size |= (value & 0x7F) << shift;
                     shift += 7;
                 } while ((value & 0x80) != 0 && shift < 35);
-                int limit = Math.min(length, 512);
+                int limit = Math.min(Math.max(size, 0), 256);
+                if (at + limit > length) limit = length - at;
+                if (limit <= 0) return "";
+                // MUTF-8 stores NUL as 0xC0 0x80; plain UTF-8 is close enough for
+                // display, and the decoder replaces anything odd instead of failing.
                 byte[] bytes = new byte[limit];
                 for (int i = 0; i < limit; i++) bytes[i] = buffer.get(at + i);
                 return new String(bytes, StandardCharsets.UTF_8);

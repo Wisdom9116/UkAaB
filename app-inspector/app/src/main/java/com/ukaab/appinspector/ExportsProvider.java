@@ -31,7 +31,7 @@ public final class ExportsProvider extends ContentProvider {
     private File resolve(Uri uri) throws FileNotFoundException {
         String name = uri.getLastPathSegment();
         if (name == null || name.contains("/") || name.startsWith(".")
-                || !name.endsWith(".zip")) {
+                || !(name.endsWith(".zip") || name.endsWith(".apk"))) {
             throw new FileNotFoundException(String.valueOf(uri));
         }
         return new File(Zips.exportsDir(getContext()), name);
@@ -66,7 +66,9 @@ public final class ExportsProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return "application/zip";
+        String name = uri.getLastPathSegment();
+        return name != null && name.endsWith(".apk")
+                ? "application/vnd.android.package-archive" : "application/zip";
     }
 
     @Override

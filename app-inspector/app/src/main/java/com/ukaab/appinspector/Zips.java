@@ -81,4 +81,9 @@ final class Zips {
                 .appendPath(file.getName())
                 .build();
     }
+
+    /** Same provider, for a repacked APK. */
+    static Uri shareApk(Context context, File file) {
+        return share(context, file);
+    }
 }
