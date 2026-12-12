@@ -1,0 +1,693 @@
+package com.ukaab.appinspector;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * A single-activity app: a searchable list of installed apps and a details
+ * screen. Everything is built in code with framework widgets, so the APK has no
+ * dependencies and can be compiled by the SDK tools alone.
+ */
+public final class MainActivity extends Activity {
+    private static final int INK = 0xFF1B1E4B;
+    private static final int PAPER = 0xFFF6F5FF;
+    private static final int CARD = 0xFFFFFFFF;
+    private static final int TEAL = 0xFF10908F;
+    private static final int MUTED = 0xFF6A6C8C;
+    private static final int LINE = 0xFFE2E0F2;
+    private static final int AMBER = 0xFFB67300;
+
+    private static final String PREFS = "inspector";
+    private static final String KEY_SYSTEM = "system";
+
+    private final List<AppInfoLoader.Item> all = new ArrayList<>();
+    private final List<AppInfoLoader.Item> shown = new ArrayList<>();
+    private boolean showSystem;
+    private String query = "";
+    private String sort = "Name";
+    private int sortIndex;
+
+    private EditText search;
+    private TextView count;
+    private ListView list;
+    private Rows adapter;
+    private LinearLayout content;
+    private int depth;
+    private String current;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        showSystem = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SYSTEM, false);
+        getWindow().setStatusBarColor(INK);
+        getWindow().setNavigationBarColor(PAPER);
+        buildShell();
+        showList();
+        loadApps();
+        if (savedInstanceState != null) {
+            search.setText(savedInstanceState.getString("query", ""));
+            String pkg = savedInstanceState.getString("pkg");
+            if (pkg != null) open(pkg);
+        }
+        if (getIntent().getAction() == Intent.ACTION_VIEW && getIntent().getData() != null) {
+            analyse(getIntent());
+        }
+    }
+
+    // ---------------------------------------------------------------- chrome
+
+    private int dp(float value) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
+                getResources().getDisplayMetrics()));
+    }
+
+    private void buildShell() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(PAPER);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setBackgroundColor(INK);
+        header.setPadding(dp(18), dp(16), dp(18), dp(14));
+        header.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(dp(18), dp(16) + insets.getSystemWindowInsetTop(), dp(18), dp(14));
+            return insets.consumeSystemWindowInsets();
+        });
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = text("App Inspector", 24, 0xFFFFFFFF, Typeface.BOLD);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        count = text("", 13, 0xFFB9BAE0, Typeface.NORMAL);
+        count.setGravity(Gravity.END);
+        titleRow.addView(count);
+        header.addView(titleRow);
+
+        search = new EditText(this);
+        search.setHint("Search name or package");
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setHintTextColor(0xFF8F91BD);
+        search.setTextColor(0xFFFFFFFF);
+        search.setTextSize(15);
+        search.setSingleLine(true);
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setBackground(round(0x22FFFFFF, 24, 0));
+        search.setPadding(dp(16), dp(10), dp(16), dp(10));
+        search.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_UP) v.requestFocus();
+            return false;
+        });
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            public void afterTextChanged(Editable s) {
+                query = s.toString().trim().toLowerCase(Locale.ROOT);
+                apply();
+            }
+        });
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        searchParams.topMargin = dp(12);
+        header.addView(search, searchParams);
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams controlParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        controlParams.topMargin = dp(10);
+
+        TextView system = text("My apps", 13, 0xFFE7E6FF, Typeface.NORMAL);
+        system.setPadding(dp(14), dp(8), dp(14), dp(8));
+        system.setOnClickListener(v -> {
+            showSystem = !showSystem;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_SYSTEM, showSystem)
+                    .apply();
+            system.setBackground(round(showSystem ? TEAL : 0x22FFFFFF, 20, 0));
+            system.setText(showSystem ? "All apps" : "My apps");
+            apply();
+        });
+        system.setBackground(round(showSystem ? TEAL : 0x22FFFFFF, 20, 0));
+        system.setText(showSystem ? "All apps" : "My apps");
+        controls.addView(system);
+
+        View gap = new View(this);
+        controls.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
+
+        String[] sorts = {"Name", "Recent", "Size", "SDK"};
+        Spinner sortSpinner = new Spinner(this, Spinner.MODE_DROPDOWN);
+        ArrayAdapter<String> sortAdapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_dropdown_item, sorts) {
+            @Override
+            public View getView(int position, View convert, ViewGroup parent) {
+                TextView view = text("Sort: " + sorts[position], 13, 0xFFE7E6FF, Typeface.NORMAL);
+                view.setPadding(dp(10), dp(7), dp(10), dp(7));
+                view.setBackground(round(0x22FFFFFF, 20, 0));
+                return view;
+            }
+        };
+        sortSpinner.setAdapter(sortAdapter);
+        sortSpinner.setSelection(sortIndex);
+        sortSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                sortIndex = position;
+                sort = sorts[position];
+                apply();
+            }
+
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+        controls.addView(sortSpinner);
+        header.addView(controls, controlParams);
+        root.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+
+        list = new ListView(this);
+        list.setDivider(null);
+        list.setDividerHeight(0);
+        list.setPadding(0, dp(8), 0, dp(16));
+        list.setClipToPadding(false);
+        list.setBackgroundColor(PAPER);
+        adapter = new Rows();
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            AppInfoLoader.Item picked = shown.get(position);
+            picked.icon = null; // icons never survive a save/restore; reload them
+            open(picked);
+        });
+        content.addView(list, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        root.addView(content, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+    }
+
+    private TextView text(String value, float size, int color, int weight) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setTypeface(Typeface.create("sans-serif-medium", weight));
+        return view;
+    }
+
+    private TextView mono(String value, float size, int color) {
+        TextView view = text(value, size, color, Typeface.NORMAL);
+        view.setTypeface(Typeface.MONOSPACE);
+        return view;
+    }
+
+    private GradientDrawable round(int color, int radiusDp, int strokeDp) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radiusDp));
+        if (strokeDp > 0) shape.setStroke(dp(strokeDp), LINE);
+        return shape;
+    }
+
+    // ------------------------------------------------------------------ list
+
+    private void loadApps() {
+        new Thread(() -> {
+            final List<AppInfoLoader.Item> apps = AppInfoLoader.loadAll(this);
+            runOnUiThread(() -> {
+                all.clear();
+                all.addAll(apps);
+                apply();
+            });
+        }, "app-scan").start();
+    }
+
+    private void apply() {
+        shown.clear();
+        for (AppInfoLoader.Item app : all) {
+            if (!showSystem && app.system) continue;
+            if (!query.isEmpty() && !app.label.toLowerCase(Locale.ROOT).contains(query) &&
+                    !app.packageName.toLowerCase(Locale.ROOT).contains(query)) continue;
+            shown.add(app);
+        }
+        switch (sort) {
+            case "Recent":
+                shown.sort((a, b) -> Long.compare(b.updated, a.updated));
+                break;
+            case "Size":
+                shown.sort((a, b) -> Long.compare(b.bytes, a.bytes));
+                break;
+            case "SDK":
+                shown.sort((a, b) -> b.targetSdk - a.targetSdk);
+                break;
+            default:
+                shown.sort((a, b) -> a.label.compareToIgnoreCase(b.label));
+        }
+        adapter.notifyDataSetChanged();
+        int visible = shown.size();
+        count.setText(String.format(Locale.US, "%d %s%s", visible,
+                visible == 1 ? "app" : "apps", query.isEmpty() ? "" : " found"));
+    }
+
+    private final class Rows extends BaseAdapter {
+        public int getCount() {
+            return shown.size();
+        }
+
+        public Object getItem(int position) {
+            return shown.get(position);
+        }
+
+        public long getItemId(int position) {
+            return shown.get(position).packageName.hashCode();
+        }
+
+        public View getView(int position, View convert, ViewGroup parent) {
+            AppInfoLoader.Item app = shown.get(position);
+            LinearLayout card = new LinearLayout(MainActivity.this);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(12), dp(10), dp(8), dp(10));
+            card.setBackgroundColor(CARD);
+
+            ImageView icon = new ImageView(MainActivity.this);
+            icon.setImageDrawable(app.icon);
+            icon.setContentDescription(null);
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+            iconParams.rightMargin = dp(12);
+            card.addView(icon, iconParams);
+
+            LinearLayout labels = new LinearLayout(MainActivity.this);
+            labels.setOrientation(LinearLayout.VERTICAL);
+            TextView name = text(app.label, 16, INK, Typeface.BOLD);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            labels.addView(name);
+            TextView meta = text(app.packageName, 12, MUTED, Typeface.NORMAL);
+            meta.setSingleLine(true);
+            meta.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            labels.addView(meta);
+            TextView tags = text("v" + app.version + "  •  " + AppInfoLoader.size(app.bytes) +
+                    "  •  " + Report.sdk(app.targetSdk), 12, TEAL, Typeface.NORMAL);
+            tags.setSingleLine(true);
+            labels.addView(tags);
+            card.addView(labels, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            TextView share = text("⋮", 22, MUTED, Typeface.BOLD);
+            share.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(dp(40), dp(44));
+            shareParams.leftMargin = dp(4);
+            card.addView(share, shareParams);
+            share.setOnClickListener(v -> shareText(Report.summary(app)));
+
+            LinearLayout wrap = new LinearLayout(MainActivity.this);
+            wrap.setPadding(dp(12), dp(4), dp(12), dp(4));
+            wrap.addView(card, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return wrap;
+        }
+    }
+
+    // ---------------------------------------------------------------- detail
+
+    private void open(String packageName) {
+        new Thread(() -> {
+            final AppInfoLoader.Item app = AppInfoLoader.loadOne(this, packageName);
+            if (app != null) runOnUiThread(() -> open(app));
+        }, "reload-app").start();
+    }
+
+    private void open(AppInfoLoader.Item app) {
+        if (app.icon == null) app.icon = getPackageManager().getDefaultActivityIcon();
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(PAPER);
+        overlay.setClickable(true);
+
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(8), dp(10), dp(12), dp(10));
+        bar.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(dp(8), dp(10) + insets.getSystemWindowInsetTop(), dp(12), dp(10));
+            return insets.consumeSystemWindowInsets();
+        });
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        back.setOnClickListener(v -> finishDetail(overlay));
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView heading = text(app.label, 17, 0xFFFFFFFF, Typeface.BOLD);
+        heading.setSingleLine(true);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.addView(heading, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView share = text("Share", 14, 0xFF9BE7E2, Typeface.BOLD);
+        share.setPadding(dp(12), dp(10), dp(6), dp(10));
+        share.setOnClickListener(v -> shareText(Report.of(app)));
+        bar.addView(share);
+        column.addView(bar);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(8), dp(16), dp(24));
+
+        LinearLayout hero = new LinearLayout(this);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(0, dp(12), 0, dp(16));
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(app.icon);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(56), dp(56));
+        iconParams.rightMargin = dp(12);
+        hero.addView(icon, iconParams);
+        LinearLayout heroLabels = new LinearLayout(this);
+        heroLabels.setOrientation(LinearLayout.VERTICAL);
+        heroLabels.addView(text(app.label, 22, INK, Typeface.BOLD));
+        TextView chip = text(app.system ? "System app" : "User app", 12, 0xFF0B6E6D,
+                Typeface.BOLD);
+        chip.setPadding(dp(10), dp(3), dp(10), dp(3));
+        chip.setBackground(round(0xFFDDF4F3, 12, 0));
+        heroLabels.addView(chip, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        hero.addView(heroLabels);
+        body.addView(hero);
+
+        section(body, "This install");
+        row(body, "Package", app.packageName);
+        row(body, "Version", app.version + "  (" + app.versionCode + ")");
+        row(body, "APK size", AppInfoLoader.size(app.bytes));
+        row(body, "Installed", AppInfoLoader.date(app.installed));
+        row(body, "Updated", AppInfoLoader.date(app.updated));
+        row(body, "Installed by", app.installer.isEmpty() ? "unknown / sideloaded" : app.installer);
+
+        section(body, "Compatibility");
+        row(body, "Target SDK", Report.sdk(app.targetSdk));
+        row(body, "Minimum SDK", Report.sdk(app.minSdk));
+        row(body, "Enabled", app.enabled ? "yes" : "no");
+
+        section(body, "Signing certificate · SHA-256");
+        if (app.certs.isEmpty()) {
+            note(body, "The system did not report a signing certificate.");
+        } else {
+            for (String cert : app.certs) {
+                TextView line = mono(cert, 12, INK);
+                line.setTextIsSelectable(true);
+                line.setPadding(dp(12), dp(10), dp(12), dp(10));
+                line.setBackground(round(0xFFF0EFFF, 12, 0));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                params.topMargin = dp(6);
+                body.addView(line, params);
+            }
+            note(body, "Compare this with the value the developer publishes to be sure the " +
+                    "APK was not swapped for a re-signed build.");
+        }
+
+        section(body, "Requested permissions · " + app.permissions.size());
+        if (app.permissions.isEmpty()) {
+            note(body, "This app asks for no permissions.");
+        }
+        for (String permission : app.permissions) {
+            TextView line = text("•  " + permission, 13, INK, Typeface.NORMAL);
+            line.setPadding(dp(4), dp(5), dp(4), dp(5));
+            body.addView(line);
+        }
+
+        TextView report = text("Copy full report", 15, 0xFFFFFFFF, Typeface.BOLD);
+        report.setGravity(Gravity.CENTER);
+        report.setPadding(0, dp(14), 0, dp(14));
+        report.setBackground(round(TEAL, 16, 0));
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        reportParams.topMargin = dp(22);
+        report.setOnClickListener(v -> {
+            copy(Report.of(app));
+            Toast.makeText(this, "Report copied", Toast.LENGTH_SHORT).show();
+        });
+        body.addView(report, reportParams);
+
+        TextView settings = text("Open system app info", 15, AMBER, Typeface.BOLD);
+        settings.setGravity(Gravity.CENTER);
+        settings.setPadding(0, dp(14), 0, dp(14));
+        settings.setBackground(round(0xFFFFF1D6, 16, 0));
+        LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        settingsParams.topMargin = dp(10);
+        settings.setOnClickListener(v -> {
+            try {
+                startActivity(AppInfoLoader.appDetails(app.packageName));
+            } catch (RuntimeException ignored) {
+                Toast.makeText(this, "This app has no settings page", Toast.LENGTH_SHORT).show();
+            }
+        });
+        body.addView(settings, settingsParams);
+
+        scroll.addView(body);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        overlay.addView(column);
+        current = app.packageName;
+        content.addView(overlay, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        overlay.setAlpha(0);
+        overlay.animate().alpha(1).setDuration(160).start();
+        depth++;
+    }
+
+    private void section(LinearLayout body, String title) {
+        TextView heading = text(title.toUpperCase(Locale.US), 12, MUTED, Typeface.BOLD);
+        heading.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(18);
+        params.bottomMargin = dp(6);
+        body.addView(heading, params);
+    }
+
+    private void row(LinearLayout body, String label, String value) {
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(dp(12), dp(10), dp(12), dp(10));
+        line.setBackground(round(CARD, 12, 0));
+        TextView key = text(label, 13, MUTED, Typeface.NORMAL);
+        line.addView(key, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView val = text(value, 13, INK, Typeface.BOLD);
+        val.setGravity(Gravity.END);
+        val.setTextIsSelectable(true);
+        line.addView(val);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(4);
+        body.addView(line, params);
+    }
+
+    private void note(LinearLayout body, String message) {
+        TextView view = text(message, 13, MUTED, Typeface.NORMAL);
+        view.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(4);
+        body.addView(view, params);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("query", search.getText().toString());
+        if (current != null) out.putString("pkg", current);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.getAction() == Intent.ACTION_VIEW && intent.getData() != null) analyse(intent);
+    }
+
+    /** Accepts an .apk shared from a file manager through "Open with". */
+    private void analyse(Intent intent) {
+        final android.net.Uri uri = intent.getData();
+        final String name = uri.getLastPathSegment() == null ? "shared file"
+                : uri.getLastPathSegment();
+        Toast.makeText(this, "Reading " + name + "…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            final ApkFile.Result result = ApkFile.read(this, uri);
+            runOnUiThread(() -> { if (result != null) showFile(result); });
+        }, "apk-read").start();
+    }
+
+    private void finishDetail(FrameLayout overlay) {
+        depth = Math.max(0, depth - 1);
+        overlay.animate().alpha(0).setDuration(120).withEndAction(
+                () -> content.removeView(overlay)).start();
+    }
+
+    // ------------------------------------------------------------- behaviour
+
+    private void showList() {
+        depth = 0;
+        content.removeAllViews();
+        content.addView(list, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void showFile(ApkFile.Result file) {
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(PAPER);
+        overlay.setClickable(true);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(8), dp(10), dp(12), dp(10));
+        bar.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(dp(8), dp(10) + insets.getSystemWindowInsetTop(), dp(12), dp(10));
+            return insets.consumeSystemWindowInsets();
+        });
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        back.setOnClickListener(v -> finishDetail(overlay));
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView heading = text(file.name, 17, 0xFFFFFFFF, Typeface.BOLD);
+        heading.setSingleLine(true);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        bar.addView(heading, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        column.addView(bar);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(8), dp(16), dp(24));
+        section(body, "APK file");
+        row(body, "File", file.name);
+        row(body, "Size", AppInfoLoader.size(file.bytes));
+        row(body, "Package", file.packageName);
+        row(body, "Version", file.versionName + "  (" + file.versionCode + ")");
+        row(body, "Target SDK", Report.sdk(file.targetSdk));
+        row(body, "Minimum SDK", Report.sdk(file.minSdk));
+        row(body, "Source", file.installer.isEmpty() ? "unknown" : file.installer);
+        if (file.installedPackage != null) {
+            section(body, "On this device");
+            row(body, "Installed version", file.installedVersion);
+            row(body, "Same signature", file.sameSignature ? "yes" : "no — not a normal update");
+        } else {
+            note(body, "This package is not installed, so there is nothing to compare it with.");
+        }
+        section(body, "Signing certificate · SHA-256");
+        for (String cert : file.certs) {
+            TextView line = mono(cert, 12, INK);
+            line.setTextIsSelectable(true);
+            line.setPadding(dp(12), dp(10), dp(12), dp(10));
+            line.setBackground(round(0xFFF0EFFF, 12, 0));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.topMargin = dp(6);
+            body.addView(line, params);
+        }
+        if (file.certs.isEmpty()) note(body, "The file is unsigned or unreadable.");
+        section(body, "Requested permissions · " + file.permissions.size());
+        for (String permission : file.permissions) {
+            TextView line = text("•  " + permission, 13, INK, Typeface.NORMAL);
+            line.setPadding(dp(4), dp(5), dp(4), dp(5));
+            body.addView(line);
+        }
+        TextView report = text("Copy summary", 15, 0xFFFFFFFF, Typeface.BOLD);
+        report.setGravity(Gravity.CENTER);
+        report.setPadding(0, dp(14), 0, dp(14));
+        report.setBackground(round(TEAL, 16, 0));
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        reportParams.topMargin = dp(22);
+        report.setOnClickListener(v -> {
+            copy(file.summary());
+            Toast.makeText(this, "Summary copied", Toast.LENGTH_SHORT).show();
+        });
+        body.addView(report, reportParams);
+
+        scroll.addView(body);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        overlay.addView(column);
+        content.addView(overlay, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        depth++;
+    }
+
+    private void shareText(String text) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "App Inspector report");
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(send, "Share report"));
+    }
+
+    private void copy(String text) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("App report", text));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        View top = content.getChildAt(content.getChildCount() - 1);
+        if (depth > 0 && top instanceof FrameLayout) {
+            finishDetail((FrameLayout) top);
+            return;
+        }
+        if (search.hasFocus()) {
+            search.clearFocus();
+        }
+        super.onBackPressed();
+    }
+}
