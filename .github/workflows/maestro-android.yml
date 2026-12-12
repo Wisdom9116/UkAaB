@@ -133,7 +133,7 @@ jobs:
             else
               VER="1.0.0"
             fi
-          fi"
+          fi
           mkdir -p ../downloads
           APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n1)
           if [ -z "$APK" ]; then
