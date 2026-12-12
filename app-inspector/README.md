@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.7.0 (versionCode 10) |
+| Version | 1.8.0 (versionCode 11) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -247,7 +247,81 @@ certificates and icon before drawing anything. Now:
 On a phone with 359 apps that turns a multi-second blank first screen into a list
 you can scroll while icons fill in.
 
+## The compiler
+
+`DexForge` compiles **dalvik assembly** — the instructions a Java compiler ends up
+producing — into a real, loadable `classes.dex`, on the phone, with no toolchain.
+It is an assembler, not a Java front end: you write instructions, not generics,
+overloads or imports. In the Studio tap **Compile**:
+
+```
+class Lcom/ukaab/mine/Hello;
+super Ljava/lang/Object;
+method public static int twice(int)
+  add-int v0, p0, p0
+  return v0
+end
+```
+
+Any class the device already has can be called, and the compiler adds the
+reference for you:
+
+```
+sget-object v0, Ljava/lang/System;->out:Ljava/io/PrintStream;
+const-string v1, "hello"
+invoke-virtual {v0, v1}, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+```
+
+The writer emits the header, sorted string/type/proto/field/method id tables,
+class data with index deltas, code items, type lists, a map list, the SHA-1
+signature and the Adler-32 checksum. **Every result is read back** through the
+app's own crash-proof dex reader before it is offered; a mistake is a message,
+never a corrupt file. **Put in APK** writes it beside the app's own code as
+`classes2.dex` (or the next free number) in a copy you export.
+
+What it does *not* do: build a whole app from Java source, run another app's code
+inside this one, or produce a signed APK — the copy it writes still needs signing
+before Android will install it, and it runs with the app's own permissions.
+
+Verified off-device: the assembled dex decodes cleanly (classes, methods, every
+instruction, branches, string literals) and `d8` accepts and re-emits it
+byte-for-byte.
+
+## The fix bench
+
+Every finding in the preview carries the strongest action this app is allowed to
+take, and each one does real work:
+
+| Finding | Action |
+| --- | --- |
+| Needs a newer Android | Opens the Play Store listing, then a store search, then copies the package name |
+| The app is disabled | Opens the app's own App info screen |
+| Native code is for another CPU | **Repairs a copy**: rebuilds the zip and drops libraries built for CPUs this phone does not have |
+| A dex that could not be read / no dex | Same repair, with an explanation when the APK cannot be salvaged |
+| Signed with a debug key | Reads and shows the signature |
+| A crash, ANR or kill in the exit history | Opens the repair bench |
+
+The bench itself (**Fix a problem** on any app) adds: storage & cache, battery &
+background, the store listing, **back up the APK**, **check the signature**, a
+button into the compiler, and **copy the report** — app, Android version, phone
+model, failed checks and the last exit — ready to paste to a developer.
+
+What Android will not let one app do: press *Force stop*, clear another app's
+data, change another app's compatibility switches, or read its logs. For those the
+bench opens the exact system screen that does it and says so, instead of showing a
+button that pretends.
+
 ## Testing status
+
+### 1.8.0 — compiler and fix bench
+
+See *The compiler* and *The fix bench* above. The assembler was tested off-device
+against `d8` and a full instruction decode: fields, interfaces, constructors,
+loops, branches, string literals, `/range` invokes, arrays, 8/16-bit literals and
+calls into the Android framework. Error paths were tested too — empty source,
+missing `end`, unknown mnemonic, unknown label, a register past the end of the
+file — each returns a sentence, not an exception. The fix bench's file repair was
+built on the same zip rules as the existing re-packer.
 
 ### 1.7.0 — crash history
 

@@ -321,10 +321,11 @@ final class Studio {
             actions.addView(action("Export", 0xFFEDEBFF, this::export, MainActivity.INK),
                     withMargin(weight(1), 8));
         } else {
-            actions.addView(action("APK files", MainActivity.INK, this::openApkFiles), weight(1));
-            actions.addView(action("Reset", 0xFFEDEBFF, this::confirmReset, MainActivity.INK),
+            actions.addView(action("APK files", MainActivity.INK, this::openApkFiles),
                     withMargin(weight(1), 8));
-            actions.addView(action("Back", MainActivity.TEAL, () -> activity.onBackPressed()),
+            actions.addView(action("Compile", 0xFFEDEBFF, this::openCompiler, MainActivity.INK),
+                    withMargin(weight(1), 8));
+            actions.addView(action("Reset", 0xFFEDEBFF, this::confirmReset, MainActivity.INK),
                     withMargin(weight(1), 8));
         }
         column.addView(actions);
@@ -710,6 +711,205 @@ final class Studio {
                 if (!content.note.isEmpty()) toast(content.note);
             });
         }, "studio-edit").start();
+    }
+
+    // --------------------------------------------------------------- compiling
+
+    /**
+     * The compiler screen: write a class in the compiler's own language, assemble it into a
+     * real dex and read that dex straight back so the result is proven, not assumed.
+     */
+    void openCompiler() {
+        FrameLayout screen = new FrameLayout(activity);
+        screen.setBackgroundColor(MainActivity.PAPER);
+        LinearLayout column = new LinearLayout(activity);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(MainActivity.INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = label("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, size(dp(44), dp(44)));
+        bar.addView(label("Compiler", 16, 0xFFFFFFFF, Typeface.BOLD), weight(1));
+        TextView guide = label("Guide", 13, 0xFFB9BAE0, Typeface.BOLD);
+        guide.setPadding(dp(10), dp(10), dp(6), dp(10));
+        bar.addView(guide);
+        column.addView(bar);
+
+        TextView intro = label("Write dalvik assembly, get a loadable classes.dex. "
+                + "Nothing here is guessed: the file is read back before it is offered to you.",
+                12, MainActivity.MUTED, Typeface.NORMAL);
+        intro.setPadding(dp(16), dp(8), dp(16), dp(4));
+        column.addView(intro);
+
+        EditText editor = new EditText(activity);
+        editor.setText(source());
+        editor.setTextSize(12.5f);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setTextColor(MainActivity.INK);
+        editor.setGravity(Gravity.TOP | Gravity.START);
+        editor.setSingleLine(false);
+        editor.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setBackgroundColor(0xFFFCFBFF);
+        editor.setPadding(dp(12), dp(12), dp(12), dp(12));
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(editor);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        TextView report = label("", 11, MainActivity.MUTED, Typeface.NORMAL);
+        report.setTypeface(Typeface.MONOSPACE);
+        report.setBackgroundColor(0xFFEDEBFF);
+        report.setPadding(dp(12), dp(8), dp(12), dp(8));
+        report.setText("Ready · tap Compile");
+        column.addView(report);
+
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setPadding(dp(12), dp(8), dp(12), dp(12));
+        TextView compile = action("Compile", MainActivity.TEAL, () -> { });
+        actions.addView(compile, weight(1));
+        TextView put = action("Put in APK", 0xFFEDEBFF, () -> { }, MainActivity.INK);
+        actions.addView(put, withMargin(weight(1), 8));
+        column.addView(actions);
+
+        screen.addView(column);
+        ((MainActivity) activity).overlay(screen, null);
+        back.setOnClickListener(v -> activity.onBackPressed());
+        guide.setOnClickListener(v -> showGuide());
+
+        final DexForge.Result[] last = new DexForge.Result[1];
+        Runnable run = () -> {
+            String text = editor.getText().toString();
+            saveSource(text);
+            DexForge.Result result = DexForge.compile(text);
+            last[0] = result;
+            StringBuilder out = new StringBuilder();
+            if (!result.error.isEmpty()) {
+                out.append("✗ ").append(result.error);
+            } else {
+                out.append("✓ ").append(result.classes).append(" class");
+                if (result.classes != 1) out.append("es");
+                out.append(" · ").append(result.methods).append(" method");
+                if (result.methods != 1) out.append("s");
+                out.append(" · ").append(result.bytes).append(" bytes\n");
+                out.append("Read back: ").append(result.dump.replace('\n', ' ').trim());
+            }
+            for (DexForge.Note note : result.notes) {
+                out.append('\n').append(note.error ? "! " : "· ").append(note.text);
+            }
+            report.setText(out.toString());
+            toast(result.error.isEmpty() ? "Compiled — " + result.bytes + " bytes"
+                    : "Not compiled: see the line below");
+        };
+        compile.setOnClickListener(v -> run.run());
+        put.setOnClickListener(v -> {
+            if (last[0] == null || last[0].dex == null) {
+                toast("Compile first — the compiler will say what is missing");
+                return;
+            }
+            putDex(last[0]);
+        });
+    }
+
+    private String source() {
+        File saved = new File(activity.getCacheDir(), "studio-settings/compiler.smali");
+        String text = read(saved);
+        return text.trim().isEmpty() ? DexForge.SAMPLE : text;
+    }
+
+    private void saveSource(String text) {
+        File dir = new File(activity.getCacheDir(), "studio-settings");
+        dir.mkdirs();
+        write(new File(dir, "compiler.smali"), text);
+    }
+
+    /** Puts the compiled dex beside the app's own code, in a copy of its APK. */
+    private void putDex(DexForge.Result result) {
+        if (currentPackage == null) {
+            toast("The bundled game has no APK to write into. Compile, then use Export.");
+            return;
+        }
+        String apk = PackageFiles.apkPath(activity, currentPackage);
+        if (apk.isEmpty()) {
+            toast("This app's APK cannot be read on this device");
+            return;
+        }
+        String name = nextDexName(apk);
+        try {
+            File out = new File(Zips.exportsDir(activity), currentPackage + "-compiled.apk");
+            PackageFiles.addFileInto(new File(apk), out, name, result.dex);
+            String message = name + " added · " + result.bytes + " bytes. The copy is unsigned, "
+                    + "so it will only install after signing.";
+            new AlertDialog.Builder(activity)
+                    .setTitle("Written into a copy")
+                    .setMessage(message + "\n\nShare the copy now, or open Files to check it.")
+                    .setNegativeButton("Close", null)
+                    .setNeutralButton("Share APK", (d, w) -> share(out))
+                    .show();
+        } catch (Exception failed) {
+            toast("Could not write the dex: " + failed.getMessage());
+        }
+    }
+
+    /** classes.dex, classes2.dex … whichever number is free, so nothing is overwritten. */
+    private static String nextDexName(String apkPath) {
+        int highest = 0;
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new File(apkPath))) {
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.matches("classes[0-9]*\\.dex")) continue;
+                String digits = name.substring("classes".length(), name.length() - 4);
+                highest = Math.max(highest, digits.isEmpty() ? 1 : Integer.parseInt(digits));
+            }
+        } catch (Exception ignored) {
+            // A locked APK still gets classes2.dex, the safe default.
+        }
+        return highest <= 1 ? "classes2.dex" : "classes" + (highest + 1) + ".dex";
+    }
+
+    private void share(File file) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("application/vnd.android.package-archive");
+            send.putExtra(Intent.EXTRA_STREAM, Zips.share(activity, file));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            activity.startActivity(Intent.createChooser(send, "Share the APK"));
+        } catch (Exception noApp) {
+            toast("No app to share with — the copy is in the app's exports folder");
+        }
+    }
+
+    private void showGuide() {
+        FrameLayout layer = new FrameLayout(activity);
+        layer.setBackgroundColor(0xFFF7F6FF);
+        LinearLayout column = new LinearLayout(activity);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(MainActivity.INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = label("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, size(dp(44), dp(44)));
+        bar.addView(label("Compiler guide", 16, 0xFFFFFFFF, Typeface.BOLD), weight(1));
+        column.addView(bar);
+        TextView body = label(DexForge.GUIDE, 12.5f, MainActivity.INK, Typeface.NORMAL);
+        body.setTypeface(Typeface.MONOSPACE);
+        body.setPadding(dp(16), dp(14), dp(16), dp(20));
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(body);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        layer.addView(column);
+        ((MainActivity) activity).overlay(layer, null);
+        back.setOnClickListener(v -> activity.onBackPressed());
     }
 
     private void reload(WebView web) {

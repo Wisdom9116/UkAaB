@@ -1,6 +1,7 @@
 package com.ukaab.appinspector;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -35,6 +36,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -634,6 +636,17 @@ public final class MainActivity extends Activity {
                 + " on this phone, with a compatibility toggle");
         preview.setOnClickListener(v -> showPreview(app));
         body.addView(preview, previewParams);
+
+        TextView fixes = text("Fix a problem", 15, 0xFFFFFFFF, Typeface.BOLD);
+        fixes.setGravity(Gravity.CENTER);
+        fixes.setPadding(0, dp(13), 0, dp(13));
+        fixes.setBackground(chip(this, TEAL, dp(16)));
+        LinearLayout.LayoutParams fixesParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fixesParams.topMargin = dp(8);
+        fixes.setContentDescription("Open the repair bench for " + app.label);
+        fixes.setOnClickListener(v -> showFixes(app));
+        body.addView(fixes, fixesParams);
 
         TextView files = text("Files inside this app", 15, 0xFFFFFFFF, Typeface.BOLD);
         files.setGravity(Gravity.CENTER);
@@ -1464,6 +1477,265 @@ public final class MainActivity extends Activity {
         });
     }
 
+    // ------------------------------------------------------------- fix sheet
+
+    /** The fix bench for one app: every action this app is allowed to take, grouped. */
+    void showFixes(AppInfoLoader.Item app) {
+        guard("Fixing " + app.label, () -> {
+            FrameLayout screen = new FrameLayout(this);
+            screen.setBackgroundColor(PAPER);
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+
+            LinearLayout bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setBackgroundColor(INK);
+            bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+            TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+            back.setGravity(Gravity.CENTER);
+            back.setContentDescription("Back");
+            bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            TextView heading = text("Fixes · " + app.label, 16, 0xFFFFFFFF, Typeface.BOLD);
+            heading.setSingleLine(true);
+            heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            bar.addView(heading, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            column.addView(bar);
+
+            ScrollView scroll = new ScrollView(this);
+            LinearLayout body = new LinearLayout(this);
+            body.setOrientation(LinearLayout.VERTICAL);
+            body.setPadding(dp(16), dp(12), dp(16), dp(28));
+
+            note(body, "Android lets one app open another app's own screens and rewrite its files. "
+                    + "It does not let one app press Force stop, clear another app's data, or "
+                    + "change another app's switches. Where that is the only real fix, the button "
+                    + "takes you to the exact screen that does it.");
+
+            // 1. The app's own screens.
+            section(body, "Open the screen that fixes it");
+            body.addView(fixCard(new Fixes.Action("App info",
+                    "Force stop, uninstall, notifications, permissions and storage for "
+                            + app.label + " all live here.",
+                    "Open", false,
+                    () -> openOrSay(Fixes.appInfo(app.packageName), "this app's settings"))));
+            body.addView(fixCard(new Fixes.Action("Storage & cache",
+                    "Clear cache is safe and often fixes a crash on start. Clear data signs "
+                            + "you out, so try cache first.",
+                    "Open", false,
+                    () -> openOrSay(Fixes.storage(app.packageName), "storage settings"))));
+            body.addView(fixCard(new Fixes.Action("Battery & background",
+                    "If the app is killed in the background or 'optimised' away, this is where "
+                            + "the phone decides that.",
+                    "Open", false,
+                    () -> openOrSay(Fixes.battery(app.packageName), "battery settings"))));
+            body.addView(fixCard(new Fixes.Action("Store listing",
+                    "The current build, made for this Android, is usually one tap away.",
+                    "Open", false,
+                    () -> openOrSay(Fixes.store(app.packageName), "the Play Store"))));
+
+            // 2. Real repairs on the files.
+            section(body, "Repair the APK");
+            body.addView(fixCard(new Fixes.Action("Repair a copy",
+                    "Rebuilds the zip and drops native libraries built for a CPU this phone "
+                            + "does not have — the usual cause of 'won't start' after sideloading.",
+                    "Repair", false, () -> repairNow(app))));
+            body.addView(fixCard(new Fixes.Action("Back up the APK",
+                    "Saves the installed file to the app's exports, so you still have it after "
+                            + "an uninstall or a bad update.",
+                    "Back up", false, () -> backupNow(app))));
+            body.addView(fixCard(new Fixes.Action("Check the signature",
+                    "Says whether the installed copy is signed, and with what, without touching "
+                            + "the file.",
+                    "Check", false, () -> signatureNow(app))));
+
+            // 3. The compiler.
+            section(body, "Write your own code");
+            body.addView(fixCard(new Fixes.Action("Open the compiler",
+                    "Compiles dalvik assembly into a real classes2.dex on this phone, and writes "
+                            + "it into a copy of this app.",
+                    "Compile", false, () -> openCompilerFor(app))));
+
+            // 4. Send it to someone who can fix it.
+            section(body, "Send the problem to its developer");
+            body.addView(fixCard(new Fixes.Action("Copy the report",
+                    "App, Android version, phone model and the failed checks — the four things a "
+                            + "developer asks for first.",
+                    "Copy", false, () -> {
+                        Diagnostics.Result last = lastReports.get(app.packageName);
+                        Fixes.copy(this, "App report",
+                                Fixes.report(app.packageName, app.label, last));
+                    })));
+
+            scroll.addView(body);
+            column.addView(scroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            screen.addView(column);
+            overlay(screen, null);
+            back.setOnClickListener(v -> onBackPressed());
+        });
+    }
+
+    private LinearLayout fixCard(Fixes.Action action) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setBackground(round(CARD, 14, 0));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8);
+        card.setLayoutParams(params);
+
+        card.addView(text(action.title, 14, INK, Typeface.BOLD));
+        TextView detail = text(action.detail, 12, MUTED, Typeface.NORMAL);
+        detail.setPadding(0, dp(3), 0, dp(10));
+        card.addView(detail);
+
+        TextView run = text(action.button, 13, 0xFFFFFFFF, Typeface.BOLD);
+        run.setGravity(Gravity.CENTER);
+        run.setPadding(0, dp(10), 0, dp(10));
+        run.setBackground(chip(this, action.destructive ? 0xFFB3261E : TEAL, dp(12)));
+        run.setOnClickListener(v -> {
+            if (action.destructive) {
+                new AlertDialog.Builder(this)
+                        .setTitle(action.title)
+                        .setMessage(action.detail + "\n\nThis cannot be undone.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Do it", (dialog, which) -> safely(action.title,
+                                action.run))
+                        .show();
+            } else {
+                safely(action.title, action.run);
+            }
+        });
+        card.addView(run, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return card;
+    }
+
+    /**
+     * Runs the repair a finding points at. Every key here does real work; an unknown key is a
+     * quiet no-op rather than a crash.
+     */
+    void runFix(String key, AppInfoLoader.Item app) {
+        if (key == null || key.isEmpty() || app == null) return;
+        switch (key) {
+            case "store":
+                storeThenSearch(app.packageName);
+                break;
+            case "appinfo":
+                openOrSay(Fixes.appInfo(app.packageName), "this app's settings");
+                break;
+            case "signature":
+                signatureNow(app);
+                break;
+            case "repair":
+                repairNow(app);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void storeThenSearch(String packageName) {
+        Intent shop = Fixes.store(packageName);
+        if (!Fixes.open(this, shop, "the Play Store").isEmpty()) {
+            if (!Fixes.open(this, Fixes.storeSearch(packageName), "the Play Store").isEmpty()) {
+                Fixes.copy(this, "Package", packageName);
+            }
+        }
+    }
+
+    private void openOrSay(Intent intent, String what) {
+        String problem = Fixes.open(this, intent, what);
+        if (!problem.isEmpty()) Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
+    }
+
+    private void repairNow(AppInfoLoader.Item app) {
+        Toast.makeText(this, "Repairing a copy…", Toast.LENGTH_SHORT).show();
+        safely("Repairing " + app.label, () -> {
+            final Fixes.Repair repair = Fixes.repair(this, app.packageName);
+            runOnUiThread(() -> {
+                if (repair.error != null && !repair.error.isEmpty()) {
+                    new AlertDialog.Builder(this).setTitle("Not repaired")
+                            .setMessage(repair.error).setPositiveButton("Close", null).show();
+                    return;
+                }
+                StringBuilder message = new StringBuilder();
+                for (String line : repair.notes) message.append(line).append('\n');
+                message.append('\n').append(AppInfoLoader.size(repair.bytesBefore)).append(" → ")
+                        .append(AppInfoLoader.size(repair.bytesAfter));
+                new AlertDialog.Builder(this)
+                        .setTitle("Repaired copy ready")
+                        .setMessage(message.toString().trim())
+                        .setNegativeButton("Close", null)
+                        .setNeutralButton("Install", (dialog, which) ->
+                                openOrSay(Fixes.install(this, repair.apk), "the installer"))
+                        .setPositiveButton("Share", (dialog, which) -> shareApk(repair.apk))
+                        .show();
+            });
+        });
+    }
+
+    private void backupNow(AppInfoLoader.Item app) {
+        safely("Backing up " + app.label, () -> {
+            final File saved = Fixes.backup(this, app.packageName);
+            runOnUiThread(() -> {
+                if (saved == null) {
+                    Toast.makeText(this, "The APK cannot be read on this phone", Toast.LENGTH_LONG)
+                            .show();
+                    return;
+                }
+                new AlertDialog.Builder(this).setTitle("Backed up")
+                        .setMessage(saved.getName() + " · " + AppInfoLoader.size(saved.length()))
+                        .setNegativeButton("Close", null)
+                        .setPositiveButton("Share", (dialog, which) -> shareApk(saved))
+                        .show();
+            });
+        });
+    }
+
+    private void signatureNow(AppInfoLoader.Item app) {
+        String state = Fixes.signatureState(this, app.packageName);
+        new AlertDialog.Builder(this)
+                .setTitle("Signature")
+                .setMessage(state.isEmpty()
+                        ? "This phone will not report the signature for " + app.label + "."
+                        : app.label + " is " + state + ".")
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void shareApk(File apk) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("application/vnd.android.package-archive");
+            send.putExtra(Intent.EXTRA_STREAM, Zips.share(this, apk));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Share " + apk.getName()));
+        } catch (RuntimeException noApp) {
+            Toast.makeText(this, "No app to share with — the file is in exports",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** The app whose report is on screen, so a row's button knows what to fix. */
+    private AppInfoLoader.Item fixApp;
+
+    /** The most recent preview result per package, so other screens can report on it. */
+    private final java.util.Map<String, Diagnostics.Result> lastReports =
+            new java.util.HashMap<>();
+
+    private void openCompilerFor(AppInfoLoader.Item app) {
+        try {
+            studio = new Studio(this);
+            studio.open(app.packageName, app.label);
+            studio.openCompiler();
+        } catch (Throwable error) {
+            showError(error);
+        }
+    }
+
     private void rescan(AppInfoLoader.Item app, LinearLayout results, TextView status,
                         TextView share, TextView fixButton) {
         status.setText("Running the checks…");
@@ -1473,8 +1745,10 @@ public final class MainActivity extends Activity {
         safely("Checking " + app.label, () -> {
             final Diagnostics.Result report = Diagnostics.scan(this, app, mode);
             REPORTS.put(results, report);
+            lastReports.put(app.packageName, report);
             runOnUiThread(() -> {
                 status.setText(report.headline + "  ·  " + report.processingSummary);
+                fixApp = app;
                 drawReport(results, report);
                 share.setVisibility(View.VISIBLE);
                 if (report.problems > 0) fixButton.setVisibility(View.VISIBLE);
@@ -1484,6 +1758,17 @@ public final class MainActivity extends Activity {
 
     private void drawReport(LinearLayout body, Diagnostics.Result report) {
         body.removeAllViews();
+        TextView bench = text("Open the repair bench", 14, 0xFFFFFFFF, Typeface.BOLD);
+        bench.setGravity(Gravity.CENTER);
+        bench.setPadding(0, dp(12), 0, dp(12));
+        bench.setBackground(chip(this, INK, dp(14)));
+        LinearLayout.LayoutParams benchParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        benchParams.bottomMargin = dp(10);
+        bench.setOnClickListener(v -> {
+            if (fixApp != null) showFixes(fixApp);
+        });
+        body.addView(bench, benchParams);
         section(body, "Checks");
         for (Diagnostics.Check check : report.checks) {
             body.addView(checkRow(check));
@@ -1535,6 +1820,16 @@ public final class MainActivity extends Activity {
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.addView(text(exit.reason, 14, INK, Typeface.BOLD));
         texts.addView(text(exit.plain, 12, MUTED, Typeface.NORMAL));
+        TextView bench = text("Fix", 11, 0xFFFFFFFF, Typeface.BOLD);
+        bench.setPadding(dp(10), dp(5), dp(10), dp(5));
+        bench.setBackground(chip(this, TEAL, dp(9)));
+        bench.setOnClickListener(v -> {
+            if (fixApp != null) showFixes(fixApp);
+        });
+        LinearLayout.LayoutParams benchParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        benchParams.topMargin = dp(6);
+        texts.addView(bench, benchParams);
         if (!exit.detail.isEmpty()) {
             TextView detail = mono(exit.detail, 11, INK);
             detail.setTextIsSelectable(true);
@@ -1569,10 +1864,26 @@ public final class MainActivity extends Activity {
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.addView(text(check.title, 14, INK, Typeface.BOLD));
         texts.addView(text(check.detail, 12, MUTED, Typeface.NORMAL));
+        TextView fix = null;
         if (!check.fix.isEmpty()) {
-            TextView fix = text("Fix · " + check.fix, 12, 0xFF0B6E6D, Typeface.NORMAL);
+            fix = text("Fix · " + check.fix, 12, 0xFF0B6E6D, Typeface.NORMAL);
             fix.setPadding(0, dp(4), 0, 0);
             texts.addView(fix);
+        }
+        if (!check.key.isEmpty()) {
+            TextView doIt = text("Fix it now", 12, 0xFFFFFFFF, Typeface.BOLD);
+            doIt.setPadding(dp(12), dp(7), dp(12), dp(7));
+            doIt.setBackground(chip(this, TEAL, dp(10)));
+            doIt.setOnClickListener(v -> {
+                if (fixApp == null) return;
+                safely("Fixing " + fixApp.label, () -> runFix(check.key, fixApp));
+            });
+            LinearLayout.LayoutParams doParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            doParams.topMargin = dp(8);
+            if (fix != null) fix.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            texts.addView(doIt, doParams);
         }
         card.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));

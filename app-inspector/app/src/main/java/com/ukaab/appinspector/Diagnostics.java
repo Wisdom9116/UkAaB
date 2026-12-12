@@ -81,17 +81,24 @@ final class Diagnostics {
         final String fix;
         /** An extra action offered on the row (open settings, see files). */
         final String action;
+        /** Which repair this finding can run, read by {@code MainActivity.runFix}. */
+        final String key;
 
-        Check(int level, String title, String detail, String fix, String action) {
+        Check(int level, String title, String detail, String fix, String action, String key) {
             this.level = level;
             this.title = title;
             this.detail = detail;
             this.fix = fix;
             this.action = action;
+            this.key = key;
+        }
+
+        Check(int level, String title, String detail, String fix, String action) {
+            this(level, title, detail, fix, action, "");
         }
 
         Check(int level, String title, String detail, String fix) {
-            this(level, title, detail, fix, "");
+            this(level, title, detail, fix, "", "");
         }
     }
 
@@ -110,7 +117,7 @@ final class Diagnostics {
                                 + "). Android will not install or run it here.",
                         "There is no setting that fixes this: the app was built for a newer "
                                 + "Android. Use the version of the app that supports "
-                                + Sdk.at(sdk) + "."));
+                                + Sdk.at(sdk) + ".", "", "store"));
             } else {
                 out.add(new Check(Check.OK, "Runs on this Android",
                         "Needs " + Sdk.at(app.minSdk) + " or newer; this phone is "
@@ -130,7 +137,7 @@ final class Diagnostics {
                         "Android is holding this app in the disabled state, so it cannot "
                                 + "run at all.",
                         "Enable it in Android's app info, then reopen the app.",
-                        "Open app info"));
+                        "Open app info", "appinfo"));
             }
             if (app.bytes == 0) {
                 out.add(new Check(Check.WARN, "The APK could not be measured",
@@ -166,7 +173,8 @@ final class Diagnostics {
                                     + "screens and are not what the developer ships.",
                             "Use the release build from the developer or the store. A debug "
                                     + "build is also the easiest kind to modify, so treat its "
-                                    + "behaviour with suspicion."));
+                                    + "behaviour with suspicion.", "",
+                            "signature"));
                 }
             }
         } catch (Throwable unexpected) {
@@ -302,7 +310,8 @@ final class Diagnostics {
                                 + (phone.isEmpty() ? "unknown" : phone) + ".",
                         matches ? "" : "This is the usual reason an app installs and then "
                                 + "closes immediately. Install the build for this phone's "
-                                + "CPU, or use the app's web version."));
+                                + "CPU, or use the app's web version.", "",
+                        "repair"));
             }
 
             for (String dexName : dexNames) {
@@ -322,7 +331,8 @@ final class Diagnostics {
                             "This dex file is corrupt or encrypted, so the app's own code "
                                     + "cannot even be listed.",
                             "Reinstall the app. Apps that encrypt their dex rely on a loader "
-                                    + "that breaks easily on newer Android versions."));
+                                    + "that breaks easily on newer Android versions.", "",
+                            "repair"));
                 }
             }
         } catch (Throwable broken) {
@@ -367,7 +377,8 @@ final class Diagnostics {
             report.checks.add(new Check(Check.PROBLEM, "No dex in the APK",
                     "There is no classes.dex, so there is no Java or Kotlin code to run.",
                     "Either the app is a stub that downloads its code, or the file is "
-                            + "damaged. Reinstall it from its official source."));
+                            + "damaged. Reinstall it from its official source.", "",
+                            "repair"));
         }
     }
 

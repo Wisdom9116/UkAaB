@@ -207,6 +207,52 @@ final class PackageFiles {
         return repackInto(new File(apk), out, entryPath, data);
     }
 
+    /**
+     * Puts a brand-new file (for example a compiled classes2.dex) inside a copy of the APK.
+     * The copy is not signed, so it still needs the Studio's own signing step to install —
+     * but every original entry is kept byte for byte.
+     */
+    static File addFileInto(File apk, File out, String entryPath, byte[] data)
+            throws IOException {
+        File parent = out.getParentFile();
+        if (parent != null) parent.mkdirs();
+        try (ZipFile zip = new ZipFile(apk);
+             ZipOutputStream sink = new ZipOutputStream(new FileOutputStream(out))) {
+            java.util.Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (entry.getName().equals(entryPath)) continue;
+                ZipEntry copy = new ZipEntry(entry.getName());
+                copy.setTime(entry.getTime());
+                if (entry.getName().endsWith(".dex")) {
+                    // Dex files are mapped straight out of the APK, so they stay stored.
+                    copy.setMethod(ZipEntry.STORED);
+                    copy.setSize(entry.getSize());
+                    copy.setCompressedSize(entry.getSize());
+                    copy.setCrc(entry.getCrc());
+                }
+                sink.putNextEntry(copy);
+                try (InputStream in = zip.getInputStream(entry)) {
+                    byte[] buffer = new byte[32 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) sink.write(buffer, 0, read);
+                }
+                sink.closeEntry();
+            }
+            ZipEntry added = new ZipEntry(entryPath);
+            added.setMethod(ZipEntry.STORED);
+            added.setSize(data.length);
+            added.setCompressedSize(data.length);
+            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            crc.update(data);
+            added.setCrc(crc.getValue());
+            sink.putNextEntry(added);
+            sink.write(data);
+            sink.closeEntry();
+        }
+        return out;
+    }
+
     /** The zip half of {@link #repack}, kept free of Android types so it can be tested. */
     static File repackInto(File apk, File out, String entryPath, byte[] data)
             throws IOException {
