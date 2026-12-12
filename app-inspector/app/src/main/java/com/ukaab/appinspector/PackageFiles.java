@@ -121,10 +121,6 @@ final class PackageFiles {
         Content content = new Content();
         String[] parts = path.split(":");
         String entryName = parts.length > 1 ? parts[parts.length - 1] : path;
-        if (entryName.startsWith("assets/") || entryName.startsWith("res/")
-                || entryName.startsWith("lib/") || entryName.contains(".dex")) {
-            // Already a full path inside the zip.
-        }
         String apk = apkPath(context, packageName);
         if (apk.isEmpty()) {
             content.note = "The APK is not readable on this device.";

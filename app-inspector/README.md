@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.2.0 (versionCode 4) |
+| Version | 1.3.0 (versionCode 5) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -40,10 +40,18 @@ Every app's detail screen now has **Files inside this app**, which opens that
 APK and lists what it ships: `assets/`, `res/`, `lib/` native libraries, the
 manifest, `resources.arsc` and every `classes*.dex`.
 
-- **Text-like files** (assets, raw JSON/JS/CSS) are shown as text, selectable and
-  copyable or shareable.
-- **Dex bytecode** is decoded to a class list with method names — that is as close
-  to "the app's code" as a phone can get, because Java sources are not in the APK.
+- **Text-like files** (assets, raw JSON/JS/CSS, `.txt`, `.xml`, `.svg`, …) are
+  shown as text, and they are **editable**: tap **Edit file**, change the text,
+  then **Save & repack APK**. The app writes a copy of that APK with your change
+  into `Android/data/com.ukaab.appinspector/files/exports/` and opens the share
+  sheet, so you can keep it as a study copy. The copy is unsigned — Android will
+  not install it over the installed app, which is deliberate: this is a way to
+  read and modify a package for yourself, not to replace somebody's paid app.
+- **Dex bytecode** (`classes*.dex`) is decoded to a class list with method names —
+  that is as close to "the app's code" as a phone can get, because Java sources
+  are not in the APK. The decoder is bounds-checked and never throws: on a file it
+  cannot parse it falls back to the readable strings with a note, so tapping a dex
+  can't take the app down.
 - **Compiled resources** (`AndroidManifest.xml`, `res/*`) are binary XML/ARSC; the
   readable strings inside are extracted, and the app's own manifest is already
   shown decoded on the detail screen.
@@ -54,8 +62,8 @@ manifest, `resources.arsc` and every `classes*.dex`.
   folder. Their files appear as chips, the live preview runs them, and you can
   edit, rename and export — a real path from "another app" to "my clone".
 - **Native apps** open on a built-in file browser for that APK: assets, `res/`,
-  `lib/` libraries, manifest, resources and dex. Any file can be opened, read,
-  copied or shared. There is no preview because there is nothing to run. Native apps cannot be rebuilt on the phone: there is no
+  `lib/` libraries, manifest, resources and dex. Any file can be opened; text
+  entries also show **Edit**, which leads to the same *Save & repack APK* flow. There is no preview because there is nothing to run. Native apps cannot be rebuilt on the phone: there is no
 compiler or re-packer in the app, and Android will not install an APK re-signed
 with your key anyway unless you uninstall the original — so the tool reads and
 exports, it does not patch.
@@ -122,6 +130,7 @@ app-inspector/
 │   ├── ApkFile.java        reads a shared .apk and compares signatures
 │   ├── Report.java         plain-text report and SDK naming
 │   ├── Studio.java         file browser, text editor, live preview, export
+│   ├── PackageFiles.java   lists/reads/repacks files inside an APK, decodes dex
 │   ├── Zips.java           packs a clone into a zip
 │   └── ExportsProvider.java  hands the zip to the share sheet safely
 ├── app/src/main/assets/studio/  the game the Studio lets you edit
@@ -130,6 +139,21 @@ app-inspector/
 ```
 
 ## Testing status
+
+### 1.3.0 — dex crash and read-only files
+
+Two things were broken in 1.2.0. Tapping a `classes*.dex` could kill the app:
+the dex parser read its tables from hard-coded header positions rather than the
+offsets the header declares, so on real APKs it walked the wrong memory, and an
+exception on that background thread is fatal on Android. It now uses the declared
+`string_ids`/`type_ids`/`method_ids`/`class_defs` offsets, bounds-checks every
+read and catches `Throwable`, so a bad file produces a message, not a crash.
+Verified against the app's own dex (109 classes, 806 methods, 1280 strings, all
+names resolved) and a truncated, random and zeroed copy.
+
+Files in the Studio were readable but not editable. Text entries now carry an
+**Edit** action with a full-screen editor and **Save & repack APK**, which writes
+a modified unsigned copy of the APK to the exports folder and shares it.
 
 ### 1.0.1 — fixes "Studio does nothing"
 
