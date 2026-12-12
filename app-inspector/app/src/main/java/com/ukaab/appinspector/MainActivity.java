@@ -440,6 +440,17 @@ public final class MainActivity extends Activity {
         studio.setContentDescription("Open the game Studio");
         studio.setOnClickListener(v -> openStudio());
         chipRow.addView(studio, studioParams);
+
+        TextView install = text("Install", 13, 0xFF0E2422, Typeface.BOLD);
+        install.setPadding(dp(14), dp(7), dp(14), dp(7));
+        install.setSingleLine(true);
+        install.setBackground(chip(this, 0xFFFFF1D6, dp(18)));
+        LinearLayout.LayoutParams installParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        installParams.leftMargin = dp(8);
+        install.setContentDescription("Install an APK from this phone");
+        install.setOnClickListener(v -> showInstaller());
+        chipRow.addView(install, installParams);
         header.addView(chipRow, chipRowParams);
         header.setId(HEADER_ID);
 
@@ -2520,6 +2531,255 @@ public final class MainActivity extends Activity {
         content.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         depth++;
+    }
+
+    // ------------------------------------------------------------- installer
+
+    private static final int PICK_APK = 41;
+    /** The last checked APK, kept so the install step can reuse it without copying again. */
+    private Installer.Plan pendingBuild;
+    private File pendingApk;
+
+    /** The installer screen: pick any APK, have it checked, then hand it to Android. */
+    void showInstaller() {
+        guard("Opening the installer", () -> {
+            FrameLayout screen = new FrameLayout(this);
+            screen.setBackgroundColor(PAPER);
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+
+            LinearLayout bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setBackgroundColor(INK);
+            bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+            TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+            back.setGravity(Gravity.CENTER);
+            back.setContentDescription("Back");
+            bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            bar.addView(text("Install an app", 17, 0xFFFFFFFF, Typeface.BOLD),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            column.addView(bar);
+
+            ScrollView scroll = new ScrollView(this);
+            LinearLayout body = new LinearLayout(this);
+            body.setOrientation(LinearLayout.VERTICAL);
+            body.setPadding(dp(16), dp(12), dp(16), dp(28));
+
+            TextView check = text("Check an APK before installing", 15, 0xFFFFFFFF, Typeface.BOLD);
+            check.setGravity(Gravity.CENTER);
+            check.setPadding(0, dp(14), 0, dp(14));
+            check.setBackground(chip(this, TEAL, dp(16)));
+            body.addView(check);
+            note(body, "Pick any APK on this phone — a download, a backup, or one this app built. "
+                    + "It is copied into the app's own cache, read, and only then offered to "
+                    + "Android's installer. Android still shows its own confirmation screen; no "
+                    + "app can skip that, by design.");
+
+            TextView start = text("Choose an APK", 15, 0xFFFFFFFF, Typeface.BOLD);
+            start.setGravity(Gravity.CENTER);
+            start.setPadding(0, dp(14), 0, dp(14));
+            start.setBackground(chip(this, INK, dp(16)));
+            LinearLayout.LayoutParams startParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            startParams.topMargin = dp(10);
+            body.addView(start, startParams);
+
+            TextView known = text("Install from this app's exports", 13, MUTED, Typeface.BOLD);
+            known.setPadding(0, dp(14), 0, dp(6));
+            body.addView(known);
+            LinearLayout exported = new LinearLayout(this);
+            exported.setOrientation(LinearLayout.VERTICAL);
+            body.addView(exported);
+
+            scroll.addView(body);
+            column.addView(scroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            screen.addView(column);
+            overlay(screen, null);
+            back.setOnClickListener(v -> onBackPressed());
+            start.setOnClickListener(v -> pickApk());
+
+            showExported(exported);
+        });
+    }
+
+    /** Every APK this app has already written out, so it can be re-installed in one tap. */
+    private void showExported(LinearLayout exported) {
+        exported.removeAllViews();
+        File dir = Zips.exportsDir(this);
+        File[] files = dir.listFiles((folder, name) -> name.endsWith(".apk"));
+        if (files == null || files.length == 0) {
+            TextView empty = text("Nothing yet. APKs you repair, back up or compile appear here.",
+                    12, MUTED, Typeface.NORMAL);
+            empty.setPadding(dp(2), 0, 0, dp(6));
+            exported.addView(empty);
+            return;
+        }
+        java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (File file : files) {
+            TextView chip = text(file.getName() + "  ·  " + AppInfoLoader.size(file.length()), 12,
+                    INK, Typeface.BOLD);
+            chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            chip.setPadding(dp(12), dp(9), dp(12), dp(9));
+            chip.setBackground(chip(this, 0xFFEDEBFF, dp(12)));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = dp(6);
+            chip.setOnClickListener(v -> checkFile(file));
+            exported.addView(chip, params);
+        }
+    }
+
+    private void pickApk() {
+        try {
+            startActivityForResult(Installer.pick(), PICK_APK);
+        } catch (RuntimeException noPicker) {
+            Toast.makeText(this, "This phone has no file picker — use the exports list",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int request, int outcome, Intent data) {
+        super.onActivityResult(request, outcome, data);
+        if (request != PICK_APK) return;
+        if (outcome != RESULT_OK || data == null || data.getData() == null) return;
+        final android.net.Uri uri = data.getData();
+        Toast.makeText(this, "Reading and checking the APK…", Toast.LENGTH_SHORT).show();
+        safely("Checking the APK", () -> {
+            final Installer.Plan build = Installer.inspect(this, uri);
+            runOnUiThread(() -> showVerdict(build, Installer.stagedCopy()));
+        });
+    }
+
+    private void checkFile(File apk) {
+        Toast.makeText(this, "Checking " + apk.getName() + "…", Toast.LENGTH_SHORT).show();
+        safely("Checking " + apk.getName(), () -> {
+            final Installer.Plan build = Installer.inspect(this, android.net.Uri.fromFile(apk));
+            runOnUiThread(() -> showVerdict(build, Installer.stagedCopy()));
+        });
+    }
+
+    /** Shows what the check found, and only then offers the button that hands it to Android. */
+    private void showVerdict(Installer.Plan build, File apk) {
+        pendingBuild = build;
+        pendingApk = apk;
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(PAPER);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView title = text(build.name.isEmpty() ? "APK check" : build.name, 16, 0xFFFFFFFF,
+                Typeface.BOLD);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        bar.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        column.addView(bar);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(12), dp(16), dp(28));
+
+        boolean ready = build.error.isEmpty() && build.hasManifest && build.hasDex
+                && build.signed && build.minSdk <= Build.VERSION.SDK_INT
+                && !(build.installed && !build.sameSigner) && !build.phoneCannotRunAbis();
+        TextView verdict = text(build.verdict(), 14, ready ? 0xFF0B6E6D : 0xFF7A1B14,
+                Typeface.BOLD);
+        verdict.setPadding(dp(14), dp(12), dp(14), dp(12));
+        verdict.setBackground(round(ready ? 0xFFE7F7F4 : 0xFFFFEDEA, 14, 0));
+        body.addView(verdict);
+
+        section(body, "The build");
+        row(body, "File", build.name);
+        row(body, "Size", AppInfoLoader.size(build.bytes));
+        row(body, "Package", build.packageName.isEmpty() ? "unreadable" : build.packageName);
+        row(body, "Version", build.versionName + "  (" + build.versionCode + ")");
+        row(body, "Minimum Android", build.minSdk > 0 ? Report.sdk(build.minSdk) : "unknown");
+        row(body, "Built for", build.targetSdk > 0 ? Report.sdk(build.targetSdk) : "unknown");
+        row(body, "Code", build.dexCount + " dex file" + (build.dexCount == 1 ? "" : "s"));
+        row(body, "Native code", build.abis.isEmpty() ? "none" : Installer.Plan.join(build.abis));
+        row(body, "Signed", build.signed ? "yes" : "no");
+
+        section(body, "On this phone");
+        if (build.installed) {
+            row(body, "Installed", build.installedVersion + "  (" + build.installedVersionCode
+                    + ")");
+            row(body, "Same signing key", build.sameSigner ? "yes — this is an update"
+                    : "no — a different app with the same name");
+        } else if (!build.packageName.isEmpty()) {
+            note(body, "Not installed yet. This would be a fresh install.");
+        } else {
+            note(body, "The package name could not be read, so this cannot be checked against "
+                    + "anything on the phone.");
+        }
+        if (build.debugBuild) {
+            note(body, "This is a debug build: slower, and the easiest kind to modify.");
+        }
+
+        if (apk != null && apk.isFile()) {
+            TextView install = text(ready ? "Install with Android" : "Install anyway",
+                    15f, 0xFFFFFFFF, Typeface.BOLD);
+            install.setGravity(Gravity.CENTER);
+            install.setPadding(0, dp(14), 0, dp(14));
+            install.setBackground(chip(this, ready ? TEAL : 0xFF8C8FA6, dp(16)));
+            LinearLayout.LayoutParams installParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            installParams.topMargin = dp(14);
+            install.setOnClickListener(v -> installNow(build, apk));
+            body.addView(install, installParams);
+            note(body, "Android's installer opens next and shows its own confirmation. If it "
+                    + "refuses, its message names the reason — most often a signature change or "
+                    + "a downgrade.");
+        } else {
+            note(body, "The file is no longer readable, so there is nothing to hand over. "
+                    + "Pick it again.");
+        }
+
+        scroll.addView(body);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        screen.addView(column);
+        overlay(screen, null);
+        back.setOnClickListener(v -> onBackPressed());
+    }
+
+    private void installNow(Installer.Plan build, File apk) {
+        if (build.installed && !build.sameSigner) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Different signing key")
+                    .setMessage("The copy on this phone was signed by someone else, so Android "
+                            + "will reject this as an update. To install this build you would "
+                            + "have to uninstall the installed app first — which erases its "
+                            + "data, accounts and settings.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Open App info", (dialog, which) ->
+                            openOrSay(Fixes.appInfo(build.packageName), "this app's settings"))
+                    .show();
+            return;
+        }
+        String problem = Fixes.open(this, Installer.launch(this, apk), "the installer");
+        if (!problem.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("The installer did not open")
+                    .setMessage(problem + "\n\nSome phones ship without a package installer a "
+                            + "third-party app can call. In that case, share the APK to Files and "
+                            + "open it from there.")
+                    .setPositiveButton("Close", null)
+                    .setNeutralButton("Share the APK", (dialog, which) -> shareApk(apk))
+                    .show();
+        }
     }
 
     private void shareText(String text) {

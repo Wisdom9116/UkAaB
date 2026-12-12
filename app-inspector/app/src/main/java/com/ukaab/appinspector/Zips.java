@@ -74,6 +74,12 @@ final class Zips {
     }
 
     /** A content:// URI backed by {@link ExportsProvider}. */
+    /** A uri for a staged install, served by {@link ExportsProvider} under /installs/. */
+    static Uri install(Context context, File file) {
+        return new Uri.Builder().scheme("content").authority(AUTHORITY)
+                .appendPath("installs").appendPath(file.getName()).build();
+    }
+
     static Uri share(Context context, File file) {
         return new Uri.Builder()
                 .scheme("content")

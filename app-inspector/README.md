@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.9.0 (versionCode 14) |
+| Version | 1.10.0 (versionCode 15) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -316,6 +316,38 @@ data, change another app's compatibility switches, or read its logs. For those t
 bench opens the exact system screen that does it and says so, instead of showing a
 button that pretends.
 
+## Installing a build
+
+**Install** in the header takes any APK on the phone: a download, a backup, or one this app
+built. It copies the file into the app's own cache, reads it, tells you what it is, and only
+then offers it to Android's installer.
+
+The check answers the questions that decide whether install is a good idea:
+
+| Check | What it catches |
+| --- | --- |
+| Manifest and dex present | A zip that is not an app, or one that installs then fails to start |
+| Signature | Unsigned files, which Android refuses outright |
+| Same signing key as the installed copy | A repackaged app with the same name — Android refuses it as an update, and warns you before you try |
+| Version code | A downgrade Android may refuse |
+| Minimum Android | A build too new for this phone |
+| Native code (ABIs) | Libraries for another CPU — the classic "installs then closes" |
+
+If the signing key differs, it says so plainly and offers the App info screen instead of a
+button that would fail; installing over it would mean uninstalling first, which erases that
+app's data.
+
+APKs this app has already written — repaired, backed up, compiled, or exported — are listed
+by name and size for one-tap re-install.
+
+What it does not do, and cannot: install without confirmation. Android shows its own screen
+for every install and no third-party app can bypass it. Split-APK bundles (`.apks`,
+`.xapk`) are recognised and refused with an explanation rather than half-installed.
+
+The staging copy is served through the app's own content provider
+(`content://com.ukaab.appinspector.exports/installs/…`), so the installer can read it without
+any storage permission and without exposing the file to anything else.
+
 ## Finding a file in a big APK
 
 An APK with thousands of entries used to mean scrolling. Both file browsers — **Files
@@ -350,6 +382,13 @@ The app now explains itself instead of closing:
   broke and stays open rather than dying.
 - The trace is written to both shared preferences and a file, with `commit()` rather than
   `apply()`, so it survives a process that dies immediately.
+
+### 1.10.0 — install any build
+
+The installer above. The decision table was exercised on real APKs: a good build, one with no
+dex, one with no manifest, a truncated file and a non-zip — each produced the sentence that
+explains it — plus every verdict branch (key mismatch, downgrade, update, unsigned, too-new
+Android, wrong CPU).
 
 ### 1.9.0 — find any file without scrolling
 

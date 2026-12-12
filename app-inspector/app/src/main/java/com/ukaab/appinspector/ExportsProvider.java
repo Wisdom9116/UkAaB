@@ -34,6 +34,12 @@ public final class ExportsProvider extends ContentProvider {
                 || !(name.endsWith(".zip") || name.endsWith(".apk"))) {
             throw new FileNotFoundException(String.valueOf(uri));
         }
+        // Staged installs live in their own cache folder: an APK picked from anywhere inside
+        // the app is copied here first, and only this provider can serve it to the installer.
+        java.util.List<String> parts = uri.getPathSegments();
+        if (parts.size() == 2 && "installs".equals(parts.get(0))) {
+            return new File(new File(getContext().getCacheDir(), "installer"), name);
+        }
         return new File(Zips.exportsDir(getContext()), name);
     }
 
