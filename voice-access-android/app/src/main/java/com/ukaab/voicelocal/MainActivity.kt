@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.ModelDownloadListener
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -163,7 +164,7 @@ class MainActivity : Activity() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             }
             if (Build.VERSION.SDK_INT >= 34) {
-                recognizer.triggerModelDownload(request, Executor { task -> runOnUiThread(task) }, object : SpeechRecognizer.ModelDownloadListener {
+                recognizer.triggerModelDownload(request, Executor { task -> runOnUiThread(task) }, object : ModelDownloadListener {
                     override fun onProgress(completedPercent: Int) {
                         speechStatus.text = "Downloading offline English speech model… $completedPercent%"
                     }
