@@ -126,6 +126,7 @@ final class DexForge {
     // ------------------------------------------------------------- opcodes
 
     private static final int NOP = 0x00, MOVE = 0x01, MOVE_WIDE = 0x04, MOVE_OBJECT = 0x07,
+            MOVE_RESULT = 0x0A, MOVE_RESULT_WIDE = 0x0B, MOVE_RESULT_OBJECT = 0x0C,
             MOVE_EXCEPTION = 0x0D, RETURN_VOID = 0x0E, RETURN = 0x0F, RETURN_WIDE = 0x10,
             RETURN_OBJECT = 0x11, CONST_4 = 0x12, CONST_16 = 0x13, CONST = 0x14,
             CONST_HIGH16 = 0x15, CONST_WIDE_16 = 0x16, CONST_WIDE = 0x17,
@@ -186,6 +187,9 @@ final class DexForge {
         op("move", F_12X, MOVE);
         op("move-wide", F_12X, MOVE_WIDE);
         op("move-object", F_12X, MOVE_OBJECT);
+        op("move-result", F_11X, MOVE_RESULT);
+        op("move-result-wide", F_11X, MOVE_RESULT_WIDE);
+        op("move-result-object", F_11X, MOVE_RESULT_OBJECT);
         op("move-exception", F_11X, MOVE_EXCEPTION);
         op("return-void", F_NONE, RETURN_VOID);
         op("return", F_11X, RETURN);
@@ -528,17 +532,28 @@ final class DexForge {
                         + rest + "'.");
                 return null;
             }
-            String before = rest.substring(0, open).trim();
+            String before = rest.substring(0, open).trim().replaceAll("\\s+", " ");
             String[] words = before.split("\\s+");
-            if (words.length < 2) {
+            // A constructor may be written as "method public <init>()" with no return type.
+            boolean ctor = words[words.length - 1].startsWith("<init>")
+                    || words[words.length - 1].startsWith("<clinit>");
+            if (words.length < 2 && !ctor) {
                 fail("Line " + number + ": write method public static int add(int,int).");
+                return null;
+            }
+            String returnWord = ctor ? "void" : words[words.length - 2];
+            if (accessOf(returnWord) != 0) {
+                fail("Line " + number + ": '" + returnWord + "' is a flag, not a return type. "
+                        + "Write method public void " + words[words.length - 1]
+                        + "(...) — the return type comes before the name.");
                 return null;
             }
             Method method = new Method();
             method.clazz = clazz.name;
             method.name = words[words.length - 1];
-            method.returns = typeOf(words[words.length - 2]);
-            for (int i = 0; i < words.length - 2; i++) {
+            // A constructor has no return type written in front of it: it is always void.
+            method.returns = ctor ? "V" : typeOf(words[words.length - 2]);
+            for (int i = 0; i < words.length - (ctor ? 1 : 2); i++) {
                 String flag = words[i].toLowerCase(Locale.ROOT);
                 if (flag.equals("abstract") || flag.equals("native")) {
                     fail("Line " + number + ": abstract and native methods have no body. Write "

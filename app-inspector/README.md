@@ -270,7 +270,12 @@ reference for you:
 sget-object v0, Ljava/lang/System;->out:Ljava/io/PrintStream;
 const-string v1, "hello"
 invoke-virtual {v0, v1}, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+move-result-object v0
 ```
+
+A constructor is written without a return type — `method public <init>()` — and is
+always void. Anything else needs the return type first: `method public void run()`,
+`method public static int twice(int)`.
 
 The writer emits the header, sorted string/type/proto/field/method id tables,
 class data with index deltas, code items, type lists, a map list, the SHA-1
