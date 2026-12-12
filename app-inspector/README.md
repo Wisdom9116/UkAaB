@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.0.1 (versionCode 2) |
+| Version | 1.1.0 (versionCode 3) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -33,6 +33,33 @@ adb install -r AppInspector.apk
 
 The build in this repo is signed with a **throwaway preview key**, so Android
 treats it as an unknown developer. Rebuild with your own key before publishing.
+
+## Files inside any app
+
+Every app's detail screen now has **Files inside this app**, which opens that
+APK and lists what it ships: `assets/`, `res/`, `lib/` native libraries, the
+manifest, `resources.arsc` and every `classes*.dex`.
+
+- **Text-like files** (assets, raw JSON/JS/CSS) are shown as text, selectable and
+  copyable or shareable.
+- **Dex bytecode** is decoded to a class list with method names — that is as close
+  to "the app's code" as a phone can get, because Java sources are not in the APK.
+- **Compiled resources** (`AndroidManifest.xml`, `res/*`) are binary XML/ARSC; the
+  readable strings inside are extracted, and the app's own manifest is already
+  shown decoded on the detail screen.
+
+**Open its web app in the Studio** imports an app's `assets/` folder when it has
+an `index.html` — i.e. anything built with a WebView, Cordova, Capacitor or a
+game engine's HTML export — into the Studio working copy, where it can be read,
+edited, re-run and exported. That is a real path from "another app" to "my clone"
+for web-based apps. Native apps cannot be rebuilt on the phone: there is no
+compiler or re-packer in the app, and Android will not install an APK re-signed
+with your key anyway unless you uninstall the original — so the tool reads and
+exports, it does not patch.
+
+Reading APKs relies on Android exposing the APK path; most devices allow it for
+installed packages, and newer Android versions increasingly restrict it. If a
+device refuses, the screen says so instead of failing silently.
 
 ## Game Studio
 

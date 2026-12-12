@@ -242,6 +242,10 @@ public final class MainActivity extends Activity {
         // on top of it. A vertical LinearLayout would lay them out below the
         // (full-height) list, off screen.
         content = new FrameLayout(this);
+        content.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(0, 0, 0, insets.getSystemWindowInsetBottom());
+            return insets;
+        });
 
         list = new ListView(this);
         list.setDivider(null);
@@ -462,6 +466,30 @@ public final class MainActivity extends Activity {
         row(body, "Updated", AppInfoLoader.date(app.updated));
         row(body, "Installed by", app.installer.isEmpty() ? "unknown / sideloaded" : app.installer);
 
+        TextView files = text("Files inside this app", 15, 0xFFFFFFFF, Typeface.BOLD);
+        files.setGravity(Gravity.CENTER);
+        files.setPadding(0, dp(13), 0, dp(13));
+        files.setBackground(chip(this, INK, dp(16)));
+        LinearLayout.LayoutParams filesParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        filesParams.topMargin = dp(12);
+        files.setContentDescription("Browse and copy files inside " + app.label);
+        files.setOnClickListener(v -> openFiles(app));
+        body.addView(files, filesParams);
+
+        TextView studio = text("Open its web app in the Studio", 15, 0xFF0E2422, Typeface.BOLD);
+        studio.setGravity(Gravity.CENTER);
+        studio.setPadding(0, dp(13), 0, dp(13));
+        studio.setBackground(chip(this, 0xFF9BE7E2, dp(16)));
+        LinearLayout.LayoutParams studioParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        studioParams.topMargin = dp(8);
+        studio.setOnClickListener(v -> openInStudio(app));
+        body.addView(studio, studioParams);
+        note(body, "Apps built with a WebView (they ship an index.html) can be edited and " +
+                "re-run in the Studio. Native apps can be read file by file, but their " +
+                "compiled code cannot be rebuilt into a working app on the phone.");
+
         section(body, "Compatibility");
         row(body, "Target SDK", Report.sdk(app.targetSdk));
         row(body, "Minimum SDK", Report.sdk(app.minSdk));
@@ -607,20 +635,196 @@ public final class MainActivity extends Activity {
                 () -> content.removeView(overlay)).start();
     }
 
+    /** Browses the files inside any installed app's APK. */
+    private void openFiles(AppInfoLoader.Item app) {
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(PAPER);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView heading = text(app.label + " files", 17, 0xFFFFFFFF, Typeface.BOLD);
+        heading.setSingleLine(true);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.addView(heading, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        column.addView(bar);
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(14), dp(16), dp(10));
+        TextView status = text("Reading the APK…", 13, MUTED, Typeface.NORMAL);
+        body.addView(status);
+        column.addView(body);
+        ListView files = new ListView(this);
+        files.setDivider(null);
+        files.setDividerHeight(0);
+        files.setBackgroundColor(PAPER);
+        column.addView(files, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        screen.addView(column);
+        overlay(screen, null);
+        back.setOnClickListener(v -> onBackPressed());
+
+        new Thread(() -> {
+            final PackageFiles.Result result = PackageFiles.list(this, app.packageName);
+            runOnUiThread(() -> {
+                if (!result.error.isEmpty()) {
+                    status.setText(result.error);
+                    return;
+                }
+                if (result.entries.isEmpty()) {
+                    status.setText("This APK has no browsable assets or classes.");
+                    return;
+                }
+                status.setText(result.entries.size() + " files · " +
+                        AppInfoLoader.size(result.apkBytes) + " APK" +
+                        (result.dexCount > 0 ? " · " + result.dexCount + " dex" : ""));
+                files.setAdapter(new FilesAdapter(result.entries));
+                files.setOnItemClickListener((parent, view, position, id) ->
+                        openFile(app, result.entries.get(position)));
+            });
+        }, "apk-files").start();
+    }
+
+    private final class FilesAdapter extends BaseAdapter {
+        private final java.util.List<PackageFiles.Entry> entries;
+
+        FilesAdapter(java.util.List<PackageFiles.Entry> entries) {
+            this.entries = entries;
+        }
+
+        public int getCount() {
+            return entries.size();
+        }
+
+        public Object getItem(int position) {
+            return entries.get(position);
+        }
+
+        public long getItemId(int position) {
+            return position;
+        }
+
+        public View getView(int position, View convert, ViewGroup parent) {
+            PackageFiles.Entry entry = entries.get(position);
+            LinearLayout row = new LinearLayout(MainActivity.this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(dp(16), dp(10), dp(16), dp(10));
+            row.setBackgroundColor(CARD);
+            TextView name = text(entry.path, 13, INK, Typeface.BOLD);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            row.addView(name);
+            String kind = entry.compiled ? "bytecode" : entry.path.substring(
+                    entry.path.lastIndexOf('/') + 1);
+            row.addView(text(AppInfoLoader.size(entry.size) + "  ·  " + (entry.compiled ?
+                    "decompile to class list" : kind), 11, MUTED, Typeface.NORMAL));
+            LinearLayout wrap = new LinearLayout(MainActivity.this);
+            wrap.setPadding(dp(8), dp(2), dp(8), dp(2));
+            wrap.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return wrap;
+        }
+    }
+
+    private void openFile(AppInfoLoader.Item app, PackageFiles.Entry entry) {
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(PAPER);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView heading = text(entry.path, 14, 0xFFFFFFFF, Typeface.BOLD);
+        heading.setSingleLine(true);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        bar.addView(heading, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        column.addView(bar);
+
+        TextView content = mono("Loading…", 11, INK);
+        content.setTextIsSelectable(true);
+        content.setPadding(dp(12), dp(12), dp(12), dp(24));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(content);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setPadding(dp(12), dp(8), dp(12), dp(12));
+        TextView copy = text("Copy text", 14, 0xFFFFFFFF, Typeface.BOLD);
+        copy.setGravity(Gravity.CENTER);
+        copy.setPadding(0, dp(12), 0, dp(12));
+        copy.setBackground(chip(this, TEAL, dp(14)));
+        copy.setOnClickListener(v -> {
+            copy(content.getText().toString());
+            Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+        });
+        actions.addView(copy, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView share = text("Share", 14, INK, Typeface.BOLD);
+        share.setGravity(Gravity.CENTER);
+        share.setPadding(0, dp(12), 0, dp(12));
+        share.setBackground(chip(this, 0xFFEDEBFF, dp(14)));
+        share.setOnClickListener(v -> shareText(content.getText().toString()));
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        shareParams.leftMargin = dp(8);
+        actions.addView(share, shareParams);
+        column.addView(actions);
+
+        screen.addView(column);
+        overlay(screen, null);
+        back.setOnClickListener(v -> onBackPressed());
+
+        new Thread(() -> {
+            final PackageFiles.Content result = PackageFiles.read(this, app.packageName, entry.path);
+            runOnUiThread(() -> content.setText(result.note.isEmpty()
+                    ? result.text : result.note + "\n\n" + result.text));
+        }, "apk-file").start();
+    }
+
     private void openStudio() {
-        // A short confirmation makes a mis-tap obvious, and any failure is shown
-        // instead of leaving the screen unchanged.
         Toast.makeText(this, "Opening Studio…", Toast.LENGTH_SHORT).show();
         try {
             studio = new Studio(this);
             studio.open();
         } catch (Throwable error) {
-            new android.app.AlertDialog.Builder(this)
-                    .setTitle("Studio could not open")
-                    .setMessage(error.toString())
-                    .setPositiveButton("OK", null)
-                    .show();
+            showError(error);
         }
+    }
+
+    /** Imports another app's web assets into the Studio and opens it. */
+    private void openInStudio(AppInfoLoader.Item app) {
+        Toast.makeText(this, "Importing " + app.label + "…", Toast.LENGTH_SHORT).show();
+        try {
+            studio = new Studio(this);
+            if (studio.importFrom(app.packageName, app.label)) studio.open();
+        } catch (Throwable error) {
+            showError(error);
+        }
+    }
+
+    private void showError(Throwable error) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Studio could not open")
+                .setMessage(error.toString())
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     // ------------------------------------------------------------- behaviour

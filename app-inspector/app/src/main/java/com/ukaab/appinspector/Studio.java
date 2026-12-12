@@ -237,7 +237,6 @@ final class Studio {
         webSettings.setDomStorageEnabled(true);
         webSettings.setAllowFileAccess(false);
         webSettings.setAllowContentAccess(false);
-        webSettings.setMediaPlaybackRequiresUserGesture(false);
         webSettings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         webSettings.setSupportZoom(false);
         web.setWebViewClient(new Preview());
@@ -341,6 +340,69 @@ final class Studio {
     /** The editor on screen, so the hardware back key can warn about edits. */
     private TextEditor currentEditor;
     private boolean leaving;
+
+    /**
+     * Replaces the working copy with another installed app's web assets, so a
+     * WebView-based app (anything shipping index.html in assets/) can be opened,
+     * read and edited here too. Returns false when there is nothing to import.
+     */
+    boolean importFrom(String packageName, String label) {
+        hydrate();
+        String apk = PackageFiles.apkPath(activity, packageName);
+        if (apk.isEmpty()) {
+            toast("This phone does not let other apps read " + label + "'s APK");
+            return false;
+        }
+        int copied = 0;
+        boolean hasIndex = false;
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new java.io.File(apk))) {
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                java.util.zip.ZipEntry entry = entries.nextElement();
+                String name = entry.getName();
+                if (entry.isDirectory() || !isWebAsset(name)) continue;
+                // The app's assets root becomes the working root.
+                String relative = name.substring("assets/".length());
+                if (relative.equals("index.html")) hasIndex = true;
+                File target = new File(root, relative);
+                File parent = target.getParentFile();
+                if (parent != null) parent.mkdirs();
+                try (InputStream in = zip.getInputStream(entry);
+                     FileOutputStream out = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[16 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+                }
+                copied++;
+            }
+        } catch (IOException | RuntimeException error) {
+            toast("Import failed: " + error.getMessage());
+            return false;
+        }
+        if (!hasIndex) {
+            toast(label + " is not a web app: its assets have no index.html");
+            return false;
+        }
+        if (copied == 0) {
+            toast(label + " does not bundle a web app (no assets/index.html)");
+            return false;
+        }
+        write(new File(settings, SETTING_NAME), label);
+        write(new File(settings, SETTING_TITLE), label);
+        toast("Imported " + copied + " files from " + label);
+        return true;
+    }
+
+    /** Text files inside assets/, plus anything a web page would load. */
+    private static boolean isWebAsset(String name) {
+        if (!name.startsWith("assets/")) return false;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".html") || lower.endsWith(".js") || lower.endsWith(".css")
+                || lower.endsWith(".json") || lower.endsWith(".svg") || lower.endsWith(".txt")
+                || lower.endsWith(".webp") || lower.endsWith(".png") || lower.endsWith(".jpg")
+                || lower.endsWith(".jpeg") || lower.endsWith(".gif") || lower.endsWith(".woff")
+                || lower.endsWith(".woff2") || lower.endsWith(".ttf");
+    }
 
     private void reload(WebView web) {
         web.loadUrl(ORIGIN + "index.html?run=" + System.currentTimeMillis());
