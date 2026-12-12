@@ -621,14 +621,23 @@ final class Studio {
         });
         LinearLayout actions = new LinearLayout(activity);
         actions.setPadding(dp(12), 8, dp(12), 12);
+        boolean paid = Licence.unlocked(activity);
+        String unlock = paid ? "" : " · " + Licence.PRICE;
         if (entry.compiled) {
-            TextView edit = action("Edit dex", 0xFFFFF1D6,
-                    () -> ((MainActivity) activity).editDex(currentPackage, entry), MainActivity.INK);
+            TextView edit = action("Edit dex" + unlock, 0xFFFFF1D6, () -> {
+                MainActivity owner = (MainActivity) activity;
+                if (Licence.unlocked(activity)) owner.editDex(currentPackage, entry);
+                else owner.showPaywall("Editing a dex in " + appLabel);
+            }, MainActivity.INK);
             LinearLayout.LayoutParams params = weight(1);
             params.rightMargin = dp(8);
             actions.addView(edit, params);
         } else if (PackageFiles.editable(entry.path)) {
-            TextView edit = action("Edit", 0xFFFFF1D6, () -> editApkFile(entry), MainActivity.INK);
+            TextView edit = action("Edit" + unlock, 0xFFFFF1D6, () -> {
+                MainActivity owner = (MainActivity) activity;
+                if (Licence.unlocked(activity)) editApkFile(entry);
+                else owner.showPaywall("Editing a file in " + appLabel);
+            }, MainActivity.INK);
             LinearLayout.LayoutParams params = weight(1);
             params.rightMargin = dp(8);
             actions.addView(edit, params);

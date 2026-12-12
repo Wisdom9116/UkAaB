@@ -17,10 +17,41 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.3.0 (versionCode 5) |
+| Version | 1.4.0 (versionCode 6) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
+
+## Editing is paid · GH₵20 a month
+
+Reading is free: every app, its files, its dex class list, signatures, permissions
+and reports. **Changing** files inside another app's APK is the paid feature —
+editing an asset and repacking, or editing a dex string table — and it costs
+**GH₵20 a month**, paid by **Telecel Cash to 0202093415**.
+
+The app has no internet permission, so it cannot check a subscription online.
+Each paid month is an **unlock code** the app verifies offline for one phone:
+
+1. Open **Unlock GH₵20** in the header. The screen shows this phone's **device
+   code** (for example `LNVC-D4PY`).
+2. Send GH₵20 by Telecel Cash to **0202093415**, using that device code as the
+   reference.
+3. Send the device code and the payment reference to the owner; you get an
+   unlock code back (for example `NLMM-DW7K`).
+4. Type it into **Unlock this phone**. Editing stays unlocked until the end of
+   the day the code covers.
+
+The owner mints codes with the checked-in tool:
+
+```sh
+node .devtest/licence/codes.cjs LNVC-D4PY 40    # 40 days of codes for that phone
+```
+
+A code only works on the phone whose device code it was minted for, and only for
+its own day, so a shared code expires. The signing key ships inside the APK:
+anyone who decompiles the app could mint codes. That is an honest limit of a
+subscription with no internet, no accounts and no server, and it is why the paywall
+is there to sell the tool honestly rather than to be unbreakable.
 
 ## Install
 
@@ -41,7 +72,7 @@ APK and lists what it ships: `assets/`, `res/`, `lib/` native libraries, the
 manifest, `resources.arsc` and every `classes*.dex`.
 
 - **Text-like files** (assets, raw JSON/JS/CSS, `.txt`, `.xml`, `.svg`, …) are
-  shown as text, and they are **editable**: tap **Edit file**, change the text,
+  shown as text, and with a paid month they are **editable**: tap **Edit file**, change the text,
   then **Save & repack APK**. The app writes a copy of that APK with your change
   into `Android/data/com.ukaab.appinspector/files/exports/` and opens the share
   sheet, so you can keep it as a study copy. The copy is unsigned — Android will
@@ -52,7 +83,7 @@ manifest, `resources.arsc` and every `classes*.dex`.
   are not in the APK. The decoder is bounds-checked and never throws: on a file it
   cannot parse it falls back to the readable strings with a note, so tapping a dex
   can't take the app down.
-- **Dex is editable too.** *Edit dex* opens the file's **string table** — every
+- **Dex is editable too (paid).** *Edit dex* opens the file's **string table** — every
   class name, method name, field name, type descriptor and string constant in the
   file, one `index<TAB>text` line each, with *Find*. Change a line, tap
   *Save & repack APK*, and the app writes a new dex (fresh string_data block,
@@ -147,7 +178,27 @@ app-inspector/
 └── AppInspector.apk        signed preview build
 ```
 
+## Speed
+
+The first screen used to wait for every installed app's permissions, signing
+certificates and icon before drawing anything. Now:
+
+- the package manager is asked once, for labels, versions, sizes and dates only;
+- rows draw immediately and icons are decoded on a two-thread queue, cached on
+  the item, and dropped into place when they arrive;
+- certificates, permission labels and the installer package are loaded for the
+  one app you open, not for all 359.
+
+On a phone with 359 apps that turns a multi-second blank first screen into a list
+you can scroll while icons fill in.
+
 ## Testing status
+
+### 1.4.0 — faster start, paid editing
+
+Startup no longer hashes every certificate and decodes every icon before the list
+appears (see *Speed*). Editing is now behind the GH₵20/month unlock described
+above; reading is unchanged and free.
 
 ### 1.3.0 — dex crash, read-only files, editable dex
 

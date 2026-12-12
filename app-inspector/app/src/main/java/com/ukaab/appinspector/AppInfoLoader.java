@@ -25,6 +25,13 @@ import java.util.Locale;
 
 /** Reads everything this app shows from the system, without extra permissions. */
 final class AppInfoLoader {
+    /**
+     * The list screen only needs labels, sizes and dates. Asking for
+     * permissions and signing certificates up front means hashing every
+     * certificate on the phone before the first row can be drawn, which is what
+     * made startup slow; those two are loaded for one app when it is opened.
+     */
+    private static final int LIST_FLAGS = 0;
     private static final int FLAGS =
             PackageManager.GET_PERMISSIONS | PackageManager.GET_SIGNING_CERTIFICATES;
 
@@ -41,6 +48,8 @@ final class AppInfoLoader {
         boolean system;
         boolean enabled;
         Drawable icon;
+        /** Set while an icon is being decoded, so a scrolling list asks once. */
+        boolean iconLoading;
         List<String> permissions = Collections.emptyList();
         List<String> certs = Collections.emptyList();
         String installer;
@@ -49,11 +58,18 @@ final class AppInfoLoader {
     private AppInfoLoader() {
     }
 
+    /**
+     * Everything the list needs, and nothing it does not: no icons, no
+     * certificates, no permission labels, no installer lookups. Icons are drawn
+     * lazily by the list adapter, so the first screen appears as soon as the
+     * package manager has been asked once.
+     */
     static List<Item> loadAll(Context context) {
         PackageManager pm = context.getPackageManager();
         List<Item> items = new ArrayList<>();
-        for (PackageInfo info : pm.getInstalledPackages(FLAGS)) {
-            Item item = convert(context, pm, info);
+        String self = context.getPackageName();
+        for (PackageInfo info : pm.getInstalledPackages(LIST_FLAGS)) {
+            Item item = quick(pm, info, self);
             if (item != null) items.add(item);
         }
         // The list stays alphabetical so people can find an app by name.
@@ -61,12 +77,45 @@ final class AppInfoLoader {
         return items;
     }
 
+    private static Item quick(PackageManager pm, PackageInfo info, String self) {
+        ApplicationInfo app = info.applicationInfo;
+        if (app == null || info.packageName.equals(self)) return null;
+        Item item = new Item();
+        item.packageName = info.packageName;
+        // The label is needed to draw a row; the icon is not (see Rows.getView).
+        try {
+            item.label = name(pm, app);
+        } catch (RuntimeException missing) {
+            item.label = info.packageName;
+        }
+        item.version = info.versionName == null ? "—" : info.versionName;
+        item.versionCode = version(info);
+        item.targetSdk = app.targetSdkVersion;
+        item.minSdk = app.minSdkVersion;
+        item.installed = info.firstInstallTime;
+        item.updated = info.lastUpdateTime;
+        item.system = (app.flags & (ApplicationInfo.FLAG_SYSTEM
+                | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+        item.enabled = app.enabled;
+        item.bytes = fileSize(app);
+        return item;
+    }
+
+    /** One app, in full: label, icon, certificates, permissions, installer. */
     static Item loadOne(Context context, String packageName) {
         PackageManager pm = context.getPackageManager();
         try {
             PackageInfo info = pm.getPackageInfo(packageName, FLAGS);
             return convert(context, pm, info);
         } catch (PackageManager.NameNotFoundException missing) {
+            return null;
+        }
+    }
+
+    static Drawable icon(Context context, String packageName) {
+        try {
+            return context.getPackageManager().getApplicationIcon(packageName);
+        } catch (PackageManager.NameNotFoundException | RuntimeException missing) {
             return null;
         }
     }

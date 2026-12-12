@@ -93,6 +93,13 @@ public final class MainActivity extends Activity {
     private int depth;
     private String current;
     private Studio studio;
+    private TextView licenceChip;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshLicence();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -102,6 +109,7 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(PAPER);
 
         buildShell();
+        refreshLicence();
         showList();
         loadApps();
         if (savedInstanceState != null) {
@@ -143,6 +151,12 @@ public final class MainActivity extends Activity {
         count = text("", 13, 0xFFB9BAE0, Typeface.NORMAL);
         count.setGravity(Gravity.END);
         titleRow.addView(count);
+        licenceChip = text("", 13, 0xFF0E2422, Typeface.BOLD);
+        licenceChip.setPadding(dp(12), dp(7), dp(12), dp(7));
+        licenceChip.setBackground(chip(this, 0xFFFFF1D6, dp(18)));
+        licenceChip.setOnClickListener(v -> showPaywall(null));
+        titleRow.addView(licenceChip);
+
         TextView studio = text("Studio", 13, 0xFF0E2422, Typeface.BOLD);
         studio.setPadding(dp(14), dp(7), dp(14), dp(7));
         studio.setBackground(chip(this, 0xFF9BE7E2, dp(18)));
@@ -293,6 +307,27 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ list
 
+    private static final java.util.concurrent.Executor ICONS =
+            java.util.concurrent.Executors.newFixedThreadPool(2);
+
+    /** Loads one app icon off the UI thread and keeps it on the item. */
+    private void loadIcon(AppInfoLoader.Item app, ImageView target) {
+        if (app.iconLoading) return;
+        app.iconLoading = true;
+        ICONS.execute(() -> {
+            final android.graphics.drawable.Drawable icon =
+                    AppInfoLoader.icon(this, app.packageName);
+            app.iconLoading = false;
+            if (icon == null) return;
+            app.icon = icon;
+            runOnUiThread(() -> {
+                // The row may have been recycled onto another app by now.
+                Object tag = target.getTag();
+                if (tag == null || tag.equals(app.packageName)) target.setImageDrawable(icon);
+            });
+        });
+    }
+
     private void loadApps() {
         new Thread(() -> {
             final List<AppInfoLoader.Item> apps = AppInfoLoader.loadAll(this);
@@ -353,8 +388,16 @@ public final class MainActivity extends Activity {
             card.setBackgroundColor(CARD);
 
             ImageView icon = new ImageView(MainActivity.this);
-            icon.setImageDrawable(app.icon);
+            icon.setTag(app.packageName);
             icon.setContentDescription(null);
+            // Icons are the slowest thing here (a zip open per app), so the rows
+            // draw first and the icon arrives on a shared background queue.
+            if (app.icon == null) {
+                icon.setImageDrawable(getPackageManager().getDefaultActivityIcon());
+                loadIcon(app, icon);
+            } else {
+                icon.setImageDrawable(app.icon);
+            }
             LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(44), dp(44));
             iconParams.rightMargin = dp(12);
             card.addView(icon, iconParams);
@@ -831,10 +874,16 @@ public final class MainActivity extends Activity {
                 if (PackageFiles.editable(entry.path)) {
                     copy.setVisibility(View.GONE);
                     edit.setVisibility(View.VISIBLE);
-                    edit.setText(entry.compiled ? "Edit dex" : "Edit file");
+                    boolean paid = Licence.unlocked(this);
+                    edit.setText((entry.compiled ? "Edit dex" : "Edit file")
+                            + (paid ? "" : " · GH₵20"));
                     edit.setOnClickListener(v -> {
-                        if (entry.compiled) editDex(app.packageName, entry);
-                        else editInApk(app, entry, result.text);
+                        String what = (entry.compiled ? "Editing a dex" : "Editing a file")
+                                + " in " + app.label;
+                        requireLicence(what, () -> {
+                            if (entry.compiled) editDex(app.packageName, entry);
+                            else editInApk(app, entry, result.text);
+                        });
                     });
                 } else if (result.binary) {
                     copy.setVisibility(View.GONE);
@@ -1097,6 +1146,176 @@ public final class MainActivity extends Activity {
     /** Keeps long text out of the way of autofill and suggestions. */
     private void holder(EditText field) {
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+    }
+
+    /** Refreshes the header chip: "Unlock" when free, the end date when paid. */
+    private void refreshLicence() {
+        if (licenceChip == null) return;
+        if (Licence.unlocked(this)) {
+            licenceChip.setText("Paid · " + Licence.untilText(this));
+            licenceChip.setBackground(chip(this, 0xFF9BE7E2, dp(18)));
+        } else {
+            licenceChip.setText("Unlock GH₵20");
+            licenceChip.setBackground(chip(this, 0xFFFFF1D6, dp(18)));
+        }
+    }
+
+    /**
+     * Runs a paid action, or shows the paywall when the month is not active.
+     * Viewing an app, its files and its dex is free; changing them is not.
+     */
+    private void requireLicence(String what, Runnable action) {
+        if (Licence.unlocked(this)) {
+            action.run();
+            return;
+        }
+        showPaywall(what);
+    }
+
+    /**
+     * The paywall: what is free, what is paid, the Telecel number, this phone's
+     * device code, and the box for the unlock code. No internet permission means
+     * payment happens in the mobile money app and the code arrives from the
+     * owner, which is stated plainly instead of pretending it is automatic.
+     */
+    void showPaywall(String what) {
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(PAPER);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(INK);
+        bar.setPadding(dp(6), dp(10), dp(12), dp(10));
+        TextView back = text("‹", 30, 0xFFFFFFFF, Typeface.NORMAL);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back");
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        bar.addView(text("Editing · " + Licence.PRICE + " / month", 16, 0xFFFFFFFF, Typeface.BOLD),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        column.addView(bar);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(18), dp(16), dp(18), dp(28));
+
+        if (what != null) {
+            TextView why = text(what + " is part of the paid tools.", 15, INK, Typeface.BOLD);
+            why.setPadding(0, 0, 0, dp(12));
+            body.addView(why);
+        }
+
+        TextView price = text(Licence.PRICE + " a month", 30, INK, Typeface.BOLD);
+        body.addView(price);
+        body.addView(text("Unlocks editing inside any APK on this phone: assets, "
+                + "configuration files and dex string tables. Viewing, searching, "
+                + "the signature report, the report export and the Studio's game "
+                + "preview stay free.", 13, MUTED, Typeface.NORMAL));
+
+        section(body, "Free");
+        body.addView(text("•  Browse every installed app, its files and its dex\n"
+                + "•  Copy or share any file text\n"
+                + "•  Signing certificates, permissions and reports\n"
+                + "•  The Studio's Bubble Skies preview and clone export", 13, INK,
+                Typeface.NORMAL));
+
+        section(body, "Paid");
+        body.addView(text("•  Edit a text file inside an app and repack the APK\n"
+                + "•  Edit a dex string table and repack the APK", 13, INK,
+                Typeface.NORMAL));
+
+        section(body, "Pay");
+        TextView momo = text("Send " + Licence.PRICE + " by " + Licence.MOMO_NETWORK
+                + " to " + Licence.MOMO_NUMBER, 15, 0xFFFFFFFF, Typeface.BOLD);
+        momo.setPadding(dp(14), dp(14), dp(14), dp(14));
+        momo.setBackground(chip(this, TEAL, dp(14)));
+        body.addView(momo);
+        TextView copyNumber = text("Copy the number", 13, AMBER, Typeface.BOLD);
+        copyNumber.setPadding(dp(14), dp(12), dp(14), dp(12));
+        copyNumber.setBackground(chip(this, 0xFFFFF1D6, dp(14)));
+        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        copyParams.topMargin = dp(8);
+        copyNumber.setOnClickListener(v -> {
+            copy(Licence.MOMO_NUMBER);
+            Toast.makeText(this, "Number copied · name on the payment: Ukaab", Toast.LENGTH_SHORT)
+                    .show();
+        });
+        body.addView(copyNumber, copyParams);
+        body.addView(text("Use your device code below as the payment reference, then send "
+                + "that code and the reference. You get an unlock code back for this phone; "
+                + "the app has no internet permission, so nothing is checked online.",
+                12, MUTED, Typeface.NORMAL));
+
+        section(body, "This phone");
+        final String device = Licence.deviceCode(this);
+        TextView code = mono(device, 20, INK);
+        code.setTextIsSelectable(true);
+        code.setPadding(dp(14), dp(12), dp(14), dp(12));
+        code.setBackground(round(0xFFF0EFFF, 12, 0));
+        body.addView(code);
+        TextView copyCode = text("Copy device code", 13, AMBER, Typeface.BOLD);
+        copyCode.setPadding(dp(14), dp(12), dp(14), dp(12));
+        copyCode.setBackground(chip(this, 0xFFFFF1D6, dp(14)));
+        LinearLayout.LayoutParams codeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        codeParams.topMargin = dp(8);
+        copyCode.setOnClickListener(v -> {
+            copy(device);
+            Toast.makeText(this, "Device code copied", Toast.LENGTH_SHORT).show();
+        });
+        body.addView(copyCode, codeParams);
+
+        section(body, "Unlock code");
+        final EditText entry = new EditText(this);
+        entry.setHint("XXXX-XXXX");
+        entry.setSingleLine(true);
+        entry.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        entry.setBackground(round(0xFFF0EFFF, 12, 0));
+        entry.setPadding(dp(14), dp(12), dp(14), dp(12));
+        holder(entry);
+        body.addView(entry);
+        TextView redeem = text("Unlock this phone", 15, 0xFFFFFFFF, Typeface.BOLD);
+        redeem.setGravity(Gravity.CENTER);
+        redeem.setPadding(0, dp(14), 0, dp(14));
+        redeem.setBackground(chip(this, INK, dp(16)));
+        LinearLayout.LayoutParams redeemParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        redeemParams.topMargin = dp(10);
+        redeem.setOnClickListener(v -> {
+            String problem = Licence.redeem(this, entry.getText().toString());
+            refreshLicence();
+            if (problem.isEmpty()) {
+                Toast.makeText(this, "Unlocked until " + Licence.untilText(this),
+                        Toast.LENGTH_LONG).show();
+                onBackPressed();
+                return;
+            }
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Not unlocked")
+                    .setMessage(problem)
+                    .setPositiveButton("OK", null)
+                    .show();
+        });
+        body.addView(redeem, redeemParams);
+
+        if (Licence.unlocked(this)) {
+            TextView status = text("Active until " + Licence.untilText(this)
+                    + ". Editing is unlocked on this phone.", 13, 0xFF0B6E6D, Typeface.BOLD);
+            status.setPadding(0, dp(14), 0, dp(6));
+            body.addView(status);
+        }
+
+        scroll.addView(body);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        screen.addView(column);
+        overlay(screen, this::refreshLicence);
+        back.setOnClickListener(v -> onBackPressed());
+        refreshLicence();
     }
 
     private void openStudio() {
