@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Let the painted sky run under a camera cutout. -->
+    <style name="GameTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:navigationBarColor">@color/sky</item>
+        <item name="android:statusBarColor">@color/sky</item>
+    </style>
+</resources>

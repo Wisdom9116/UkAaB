@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17165b">
+  <meta name="description" content="Aim, bounce and pop your way across the floating islands of Bubble Skies.">
+  <title>Bubble Skies</title>
+  <link rel="icon" href="art/pip.webp">
+  <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" type="module"></script>
+</head>
+<body>
+  <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#fff99e"/><stop offset=".4" stop-color="#ffe42a"/>
+        <stop offset=".7" stop-color="#ffbc05"/><stop offset="1" stop-color="#ff8513"/>
+      </linearGradient>
+      <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#bba9ff"/><stop offset=".6" stop-color="#8375cf"/><stop offset="1" stop-color="#6553b0"/>
+      </linearGradient>
+      <path id="five" d="M46 8 Q50 -1 55 8 L66 30 Q67 33 71 33 L94 36 Q103 38 96 46 L79 63 Q77 65 78 69 L82 91 Q83 100 74 96 L53 85 Q50 83 47 85 L26 96 Q17 100 18 91 L22 69 Q23 65 21 63 L4 46 Q-3 38 6 36 L29 33 Q33 33 34 30Z"/>
+      <symbol id="star" viewBox="-3 -3 106 107">
+        <use href="#five" stroke="#281959" stroke-width="6"/>
+        <use href="#five" transform="translate(4 3) scale(.92)" fill="var(--face, url(#gold))" stroke="currentColor" stroke-width="5"/>
+        <path d="M50 13L60 38L87 42L50 51L13 41L39 38Z" fill="#fff" opacity=".21"/>
+        <path d="M39 36L47 19M18 44L30 42" stroke="#fff" opacity=".64" stroke-width="5" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="volume" viewBox="0 0 32 32">
+        <path d="M3 11H8L15 5Q18 2 18 7V25Q18 30 15 27L8 21H3Q1 21 1 19V13Q1 11 3 11"/>
+        <path d="M22 11Q26 16 22 21M26 6Q34 16 26 26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="quiet" viewBox="0 0 32 32">
+        <path d="M3 11H8L15 5Q18 2 18 7V25Q18 30 15 27L8 21H3Q1 21 1 19V13Q1 11 3 11"/>
+        <path d="M22 12L30 20M30 12L22 20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="pause-icon" viewBox="0 0 32 32">
+        <rect x="5" y="3" width="8.5" height="26" rx="3"/><rect x="18.5" y="3" width="8.5" height="26" rx="3"/>
+      </symbol>
+      <symbol id="play" viewBox="0 0 32 32"><path d="M6 6Q6 1 11 4L28 14Q31 16 28 19L11 29Q6 32 6 27Z"/></symbol>
+      <symbol id="refresh" viewBox="0 0 32 32">
+        <path fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" d="M6 12A11 11 0 1 1 8 24"/>
+        <path d="M1 5Q1 3 3 5L13 14Q15 16 12 16H3Q1 16 1 14Z"/>
+      </symbol>
+      <symbol id="grid" viewBox="0 0 32 32">
+        <rect x="2" y="2" width="12" height="12" rx="3"/><rect x="18" y="2" width="12" height="12" rx="3"/>
+        <rect x="2" y="18" width="12" height="12" rx="3"/><rect x="18" y="18" width="12" height="12" rx="3"/>
+      </symbol>
+      <symbol id="close" viewBox="0 0 32 32">
+        <path d="M6 6L26 26M26 6L6 26" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="7"/>
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 32 32">
+        <path d="M10 5L22 16L10 27" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+      </symbol>
+      <symbol id="lock" viewBox="0 0 32 32">
+        <rect x="4" y="13" width="24" height="17" rx="4"/>
+        <path d="M9 15V10A7 7 0 0 1 23 10V15" fill="none" stroke="currentColor" stroke-width="4"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <main id="game" aria-label="Bubble Skies">
+    <img class="logo" src="art/title.webp" alt="Bubble Skies" draggable="false">
+    <div class="tools">
+      <button class="orb" id="sound" aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
+      <button class="orb" id="pause" aria-label="Pause game"><svg><use href="#pause-icon"/></svg></button>
+    </div>
+    <div id="field">
+      <header>
+        <div class="stat">Score<strong id="score">0</strong></div>
+        <button id="level" aria-label="Choose level">
+          <span class="headline" id="level-text">Level 1</span>
+          <span class="meter" id="meter"><span id="fill"></span></span>
+        </button>
+        <div class="stat" id="shots">Shots<strong id="moves">30</strong></div>
+      </header>
+      <div class="rail left"></div><div class="rail right"></div>
+      <div id="tray">
+        <div class="perch"><img id="pip" src="art/pip.webp" alt="" draggable="false"></div>
+        <div class="launcher"><img id="cup" src="art/wing-cup.webp" alt="" draggable="false"></div>
+        <button id="rainbow" class="orb boost" aria-label="Rainbow" aria-pressed="false">
+          <canvas width="192" height="192"></canvas><span></span>
+        </button>
+        <button id="swap" aria-label="Swap bubbles">
+          <svg viewBox="0 0 100 100">
+            <g id="swoop">
+              <path d="M14 34A40 40 0 0 1 75 19" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round"/>
+              <path d="M76 7Q77 4 79 8L84 26Q85 30 81 30L62 28Q58 27 61 24Z"/>
+            </g>
+            <use href="#swoop" transform="rotate(180 50 50)"/>
+          </svg>
+          <canvas width="192" height="192"></canvas>
+        </button>
+        <button id="fire" class="orb boost" aria-label="Fireball" aria-pressed="false">
+          <img id="comet" src="art/comet.webp" alt="" draggable="false"><span></span>
+        </button>
+      </div>
+    </div>
+    <canvas id="board" aria-hidden="true"></canvas>
+    <canvas id="action" aria-label="Aim at the bubbles, then release to shoot. Match three or more of one color."></canvas>
+    <div id="hint" role="status"></div>
+  </main>
+
+  <dialog id="menu" aria-labelledby="heading">
+    <div class="panel">
+      <button class="orb dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+      <h1 id="heading" class="headline"></h1>
+      <section id="paused" hidden>
+        <p id="personal-best"></p>
+        <button class="bar primary" id="resume"><svg><use href="#play"/></svg>Resume</button>
+        <div class="row">
+          <button class="bar restart"><svg><use href="#refresh"/></svg>Restart</button>
+          <button class="bar select"><svg><use href="#grid"/></svg>Levels</button>
+        </div>
+        <button id="symbols" class="option" aria-pressed="false">Color symbols <span></span></button>
+        <button class="option" id="how">How to play <svg><use href="#arrow"/></svg></button>
+      </section>
+      <section id="rules" hidden>
+        <p>Clear the sky before you run out of shots or the bubbles reach the danger line.</p>
+        <ul>
+          <li>Drag to aim and release to shoot. You can also tap a target. Bounce shots off the walls to reach tricky spots.</li>
+          <li>Match <b>3 or more</b> of one color. Bubbles cut loose from the top fall for double points!</li>
+          <li>Tap the bubble with arrows to swap it with the one in the launcher.</li>
+        </ul>
+        <p class="tip"><canvas width="128" height="128"></canvas><span><b>Rainbow</b> clears every bubble of the color it hits.</span></p>
+        <p class="tip"><img src="art/comet.webp" alt=""><span><b>Fireball</b> flies through the board, popping everything in its path.</span></p>
+        <button class="bar primary" id="got-it">Got it!</button>
+      </section>
+      <section id="levels" hidden>
+        <div id="map"></div>
+        <div class="pager">
+          <button class="orb" id="prev" aria-label="Previous levels"><svg><use href="#arrow"/></svg></button>
+          <span id="page-count"></span>
+          <button class="orb" id="next" aria-label="More levels"><svg><use href="#arrow"/></svg></button>
+        </div>
+      </section>
+      <section id="result" hidden>
+        <div class="awards"></div>
+        <p id="summary"></p>
+        <div id="final-score"></div>
+        <p id="bonus"></p>
+        <button class="bar primary" id="continue"></button>
+        <div class="row">
+          <button class="bar restart"><svg><use href="#refresh"/></svg>Replay</button>
+          <button class="bar select"><svg><use href="#grid"/></svg>Levels</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>
