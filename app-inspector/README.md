@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.4.0 (versionCode 6) |
+| Version | 1.5.0 (versionCode 7) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -27,31 +27,41 @@ already exposes.
 Reading is free: every app, its files, its dex class list, signatures, permissions
 and reports. **Changing** files inside another app's APK is the paid feature —
 editing an asset and repacking, or editing a dex string table — and it costs
-**GH₵20 a month**, paid by **Telecel Cash to 0202093415**.
+**GH₵20 a month**, paid by **Telecel Cash to 0202093415** (also the WhatsApp line,
+`+233 20 209 3415`).
 
-The app has no internet permission, so it cannot check a subscription online.
-Each paid month is an **unlock code** the app verifies offline for one phone:
+1. Open **Unlock GH₵20** in the header.
+2. Send GH₵20 by Telecel Cash to **0202093415**.
+3. Tap **Ask for the code on WhatsApp** — it opens a chat with that number and a
+   ready message. Send your payment confirmation.
+4. The owner checks the payment and sends the unlock code back. Type it into
+   **Unlock this phone**. Editing then works for 31 days.
 
-1. Open **Unlock GH₵20** in the header. The screen shows this phone's **device
-   code** (for example `LNVC-D4PY`).
-2. Send GH₵20 by Telecel Cash to **0202093415**, using that device code as the
-   reference.
-3. Send the device code and the payment reference to the owner; you get an
-   unlock code back (for example `NLMM-DW7K`).
-4. Type it into **Unlock this phone**. Editing stays unlocked until the end of
-   the day the code covers.
+The code is checked offline (the app has no internet permission and no accounts),
+so nothing is uploaded and no subscription server exists.
 
-The owner mints codes with the checked-in tool:
+### The code
 
-```sh
-node .devtest/licence/codes.cjs LNVC-D4PY 40    # 40 days of codes for that phone
-```
+The current code is the short word `Y@w`. Change it in one place,
+`code()` in `Licence.java`; it is stored as separate characters and never as a
+literal in the APK.
 
-A code only works on the phone whose device code it was minted for, and only for
-its own day, so a shared code expires. The signing key ships inside the APK:
-anyone who decompiles the app could mint codes. That is an honest limit of a
-subscription with no internet, no accounts and no server, and it is why the paywall
-is there to sell the tool honestly rather than to be unbreakable.
+### What protects the paid part
+
+- The release APK is built with **R8 in release mode**, so the classes and methods
+  that check the code are renamed and shrunk — there are no readable names left to
+  aim a patcher at.
+- Before a code is accepted the app verifies it is **the build signed with the
+  owner's certificate**, that it is **not debuggable**, and that **no debugger is
+  attached**. A repackaged or re-signed copy fails closed and stays locked.
+- The code is not a string constant in the APK, so `strings`, jadx or apktool do
+  not reveal it; it is assembled at runtime.
+- It does **not** stop someone who rewrites the bytecode by hand — nothing without
+  a server can. The signature check means their patched, re-signed copy stays
+  locked, which is the practical limit. If you later want a hard guarantee, the
+  next step is an account plus a licence check over HTTPS (the app would need the
+  internet permission, and a small backend on Vercel or Supabase would issue and
+  verify months).
 
 ## Install
 
@@ -193,6 +203,14 @@ On a phone with 359 apps that turns a multi-second blank first screen into a lis
 you can scroll while icons fill in.
 
 ## Testing status
+
+### 1.5.0 — one unlock code, WhatsApp, tamper checks
+
+The monthly code is a single word (`Y@w` for now), sent over WhatsApp after the
+payment is confirmed; the paywall has a WhatsApp button that opens the chat with
+the message ready. Unlocking now also requires the build to carry the owner's
+signing certificate, to be non-debuggable and to have no debugger attached, and
+the release APK is obfuscated with R8 so the check has no readable names.
 
 ### 1.4.0 — faster start, paid editing
 

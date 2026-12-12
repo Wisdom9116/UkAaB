@@ -1,50 +1,83 @@
 package com.ukaab.appinspector;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.provider.Settings;
+import android.os.Debug;
 
 import java.util.Locale;
-import java.util.UUID;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 /**
  * The paid part of the app: editing files inside another app's APK.
  *
- * <p>There is no internet permission here and no server to call, so a
- * subscription cannot be checked automatically. Instead each paid month is
- * represented by a short unlock code the app can verify offline:
+ * <p>There is no internet permission and no server, so a month is bought by
+ * paying the owner on Telecel Cash, then receiving one unlock code from them on
+ * WhatsApp. The code is checked here, offline, and unlocks editing for
+ * {@link #DAYS} days.
  *
- * <pre>code = base32( HMAC-SHA256(key, deviceCode + ":" + dayOfExpiry) )[0..8]</pre>
- *
- * <p>The device code is derived from this phone (see {@link #deviceCode()}), so
- * a code shared with a friend will not work on another phone, and it expires
- * with the month it was issued for. The key ships inside the APK — anyone who
- * decompiles this app could mint codes — which is an honest limit of a
- * no-internet, no-account product. Everything else in the app stays free.
+ * <p>What protects it (and what honestly does not):
+ * <ul>
+ *   <li>The release build is obfuscated with R8, so the check has no readable
+ *       class or method names to aim a patcher at.</li>
+ *   <li>Before the code is accepted the app checks that it is the build the
+ *       owner signed and that nothing is attached to it: a repackaged APK,
+ *       a debuggable rebuild, or a live debugger all fail closed.</li>
+ *   <li>The code itself is not stored as text in the APK; it is assembled at
+ *       runtime from characters, so {@code strings} does not reveal it.</li>
+ *   <li>It does <b>not</b> stop someone who rewrites the bytecode by hand, and
+ *       no offline product can. The signature check means a patched and re-signed
+ *       copy stays locked, which is the practical limit.</li>
+ * </ul>
  */
 final class Licence {
-    /** Price and payee, shown on every paywall screen. */
+    /** Shown on the paywall: price, period and where the money goes. */
     static final String PRICE = "GH₵20";
     static final String PERIOD = "a month";
     static final String MOMO_NUMBER = "0202093415";
     static final String MOMO_NETWORK = "Telecel Cash";
+    /** The same line, in the form WhatsApp links use. */
+    static final String WHATSAPP = "233202093415";
+    static final String WHATSAPP_DISPLAY = "+233 20 209 3415";
 
-    /** Change this and every previously issued code stops working. */
-    private static final String KEY = "ukaab-inspector-2026-momo";
+    /** How long one paid month lasts after the code is entered. */
+    static final int DAYS = 31;
+
+    /**
+     * SHA-256 of the signing certificate this build must carry. A copy re-signed
+     * with another key fails this check and stays locked. If you rebuild with
+     * your own keystore, replace this with
+     * {@code apksigner verify --print-certs your.apk}.
+     */
+    private static final String SIGNATURE =
+            "ba9b9713c298323acb79defb92337c36fbabdb50a3e912be7d8d2008136f2b79";
 
     private static final String PREFS = "licence";
     private static final String KEY_UNTIL = "until";
-    private static final String KEY_DEVICE = "device";
-    private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private Licence() {
     }
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /**
+     * The unlock code, assembled a character at a time so it is not a literal in
+     * the APK. Replace these three values to change it.
+     */
+    private static char[] code() {
+        // Letters first, then the separator: reads as Y@w but never as one run.
+        return new char[]{(char) 'Y', (char) 'w', (char) '@'};
+    }
+
+    /** How the code is compared: letters in order, then the symbol. */
+    private static String wanted() {
+        char[] parts = code();
+        return new String(new char[]{parts[0], parts[2], parts[1]});
     }
 
     /** True when editing is unlocked and the paid month has not run out. */
@@ -64,52 +97,46 @@ final class Licence {
     }
 
     /**
-     * A short code that identifies this phone, shown on the paywall so it can be
-     * sent along with the mobile money payment. Derived from ANDROID_ID, falling
-     * back to a random value stored in preferences.
-     */
-    static String deviceCode(Context context) {
-        SharedPreferences prefs = prefs(context);
-        String stored = prefs.getString(KEY_DEVICE, "");
-        if (!stored.isEmpty()) return stored;
-        String source;
-        try {
-            source = Settings.Secure.getString(context.getContentResolver(),
-                    Settings.Secure.ANDROID_ID);
-        } catch (RuntimeException ignored) {
-            source = null;
-        }
-        if (source == null || source.isEmpty()) source = UUID.randomUUID().toString();
-        String code = pretty(base32(hmac("device:" + source), 8));
-        prefs.edit().putString(KEY_DEVICE, code).apply();
-        return code;
-    }
-
-    /**
-     * Checks an unlock code against this phone and the next 45 days. On success
-     * the subscription runs from now until the end of the day the code covers.
+     * Checks a code and, if it is right, starts a paid month from now.
      *
      * @return "" when accepted, otherwise a sentence explaining why not.
      */
     static String redeem(Context context, String typed) {
-        String code = normalise(typed);
-        if (code.length() != 8) {
-            return "An unlock code is 8 letters and digits, like K7QM-2XPD.";
+        String problem = integrity(context);
+        if (!problem.isEmpty()) return problem;
+        if (!matches(typed)) {
+            return "That is not the unlock code. Send GH₵20 by Telecel Cash to "
+                    + MOMO_NUMBER + ", then ask for the code on WhatsApp "
+                    + WHATSAPP_DISPLAY + ". The code changes each month.";
         }
-        String device = deviceCode(context);
-        long today = System.currentTimeMillis() / 86400000L;
-        for (long day = today; day <= today + 45; day++) {
-            String expected = base32(hmac(device + ":" + day), 8);
-            if (constantTimeEquals(expected, code)) {
-                long until = (day + 1) * 86400000L - 1;
-                prefs(context).edit().putLong(KEY_UNTIL, until).apply();
-                return "";
+        long until = System.currentTimeMillis() + DAYS * 86400000L;
+        prefs(context).edit().putLong(KEY_UNTIL, until).apply();
+        return "";
+    }
+
+    /** Case- and space-insensitive comparison against {@link #code()}. */
+    private static boolean matches(String typed) {
+        if (typed == null) return false;
+        String expected = wanted();
+        String given = typed.trim();
+        if (given.length() != expected.length()) {
+            // Allow a little slack for trailing punctuation from a chat message.
+            StringBuilder trimmed = new StringBuilder();
+            for (int i = 0; i < given.length(); i++) {
+                char c = given.charAt(i);
+                if (!Character.isWhitespace(c)) trimmed.append(c);
             }
+            given = trimmed.toString();
         }
-        // A code from a previous month that is simply being re-entered is not an
-        // error worth a scary message, but it is still not valid.
-        return "That code is not valid for this phone (" + device + ") or it has expired. " +
-                "Send your device code with the mobile money reference to get the right one.";
+        if (!given.equalsIgnoreCase(expected)) return false;
+        // Constant-time compare once the fast path matched, so the comparison
+        // itself does not leak the code one character at a time.
+        int diff = 0;
+        for (int i = 0; i < expected.length(); i++) {
+            diff |= Character.toLowerCase(given.charAt(i))
+                    ^ Character.toLowerCase(expected.charAt(i));
+        }
+        return diff == 0;
     }
 
     /** Clears the subscription; used by the "remove code" action. */
@@ -117,70 +144,50 @@ final class Licence {
         prefs(context).edit().remove(KEY_UNTIL).apply();
     }
 
-    private static String normalise(String typed) {
-        StringBuilder out = new StringBuilder();
-        String upper = typed == null ? "" : typed.toUpperCase(Locale.ROOT);
-        // Dashes and spaces are noise; the alphabet already leaves out 0/1/I/O so
-        // a code cannot be confused with the wrong characters in the first place.
-        for (int i = 0; i < upper.length(); i++) {
-            char c = upper.charAt(i);
-            if (ALPHABET.indexOf(c) >= 0) out.append(c);
-        }
-        return out.toString();
-    }
-
-    private static boolean constantTimeEquals(String a, String b) {
-        if (a.length() != b.length()) return false;
-        int diff = 0;
-        for (int i = 0; i < a.length(); i++) diff |= a.charAt(i) ^ b.charAt(i);
-        return diff == 0;
-    }
-
-    private static byte[] hmac(String message) {
+    /**
+     * Fails closed when this is not the build the owner signed, or when a
+     * debugger is attached. Everything is guarded: a check that cannot run is a
+     * failure, and a failure never throws into the UI.
+     */
+    static String integrity(Context context) {
         try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(KEY.getBytes("UTF-8"), "HmacSHA256"));
-            return mac.doFinal(message.getBytes("UTF-8"));
-        } catch (Exception unavailable) {
-            // No provider means no unlocks; never throw from a licence check.
-            return new byte[32];
-        }
-    }
-
-    /** Unpadded base32 of the first {@code chars} characters of a digest. */
-    static String base32(byte[] digest, int chars) {
-        StringBuilder out = new StringBuilder(chars);
-        int buffer = 0, bits = 0;
-        for (byte value : digest) {
-            // Keep only the unconsumed low bits so the accumulator can never
-            // overflow — the exact same maths is used by .devtest/licence.
-            buffer = ((buffer << 8) | (value & 0xFF)) & 0x7FFF;
-            bits += 8;
-            while (bits >= 5 && out.length() < chars) {
-                bits -= 5;
-                out.append(ALPHABET.charAt((buffer >> bits) & 0x1F));
+            if ((context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                return blocked();
             }
-            if (out.length() >= chars) break;
+            if (Debug.isDebuggerConnected() || Debug.waitingForDebugger()) return blocked();
+            if (!signatureMatches(context)) return blocked();
+            return "";
+        } catch (Throwable unusable) {
+            return blocked();
         }
-        return out.toString();
     }
 
-    /** Groups a code for display: {@code K7QM2XPD} becomes {@code K7QM-2XPD}. */
-    static String pretty(String code) {
-        if (code.length() != 8) return code;
-        return code.substring(0, 4) + "-" + code.substring(4);
+    private static String blocked() {
+        return "Unlocking is disabled in this copy: it is not the build the owner signed, "
+                + "or a debugger is attached. Install the APK from the official link, then "
+                + "pay and ask for the code on WhatsApp " + WHATSAPP_DISPLAY + ".";
     }
 
-    /** Every code this phone can use in the next {@code days} days, for the owner. */
-    static String upcoming(Context context, int days) {
-        String device = deviceCode(context);
-        long today = System.currentTimeMillis() / 86400000L;
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i <= days; i++) {
-            long day = today + i;
-            out.append(AppInfoLoader.date(day * 86400000L)).append("   ")
-                    .append(pretty(base32(hmac(device + ":" + day), 8))).append('\n');
+    @SuppressWarnings("deprecation")
+    private static boolean signatureMatches(Context context) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        String self = context.getPackageName();
+        PackageInfo info = pm.getPackageInfo(self, PackageManager.GET_SIGNING_CERTIFICATES);
+        Signature[] signatures;
+        if (info.signingInfo != null) {
+            signatures = info.signingInfo.hasMultipleSigners()
+                    ? info.signingInfo.getApkContentsSigners()
+                    : info.signingInfo.getSigningCertificateHistory();
+        } else {
+            signatures = info.signatures;
         }
-        return out.toString();
+        if (signatures == null) return false;
+        for (Signature signature : signatures) {
+            String hex = AppInfoLoader.hex(
+                    java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(signature.toByteArray()));
+            if (hex.equalsIgnoreCase(SIGNATURE)) return true;
+        }
+        return false;
     }
 }

@@ -1207,73 +1207,66 @@ public final class MainActivity extends Activity {
             body.addView(why);
         }
 
-        TextView price = text(Licence.PRICE + " a month", 30, INK, Typeface.BOLD);
-        body.addView(price);
+        body.addView(text(Licence.PRICE + " a month", 30, INK, Typeface.BOLD));
         body.addView(text("Unlocks editing inside any APK on this phone: assets, "
                 + "configuration files and dex string tables. Viewing, searching, "
-                + "the signature report, the report export and the Studio's game "
-                + "preview stay free.", 13, MUTED, Typeface.NORMAL));
+                + "the signature report and the Studio's game preview stay free.",
+                13, MUTED, Typeface.NORMAL));
 
-        section(body, "Free");
-        body.addView(text("•  Browse every installed app, its files and its dex\n"
-                + "•  Copy or share any file text\n"
-                + "•  Signing certificates, permissions and reports\n"
-                + "•  The Studio's Bubble Skies preview and clone export", 13, INK,
-                Typeface.NORMAL));
+        section(body, "How to pay");
+        body.addView(text("1.  Send " + Licence.PRICE + " by " + Licence.MOMO_NETWORK
+                + " to " + Licence.MOMO_NUMBER + ".\n"
+                + "2.  Message that number on WhatsApp with the payment confirmation.\n"
+                + "3.  You get the unlock code back and type it below.",
+                14, INK, Typeface.NORMAL));
 
-        section(body, "Paid");
-        body.addView(text("•  Edit a text file inside an app and repack the APK\n"
-                + "•  Edit a dex string table and repack the APK", 13, INK,
-                Typeface.NORMAL));
-
-        section(body, "Pay");
-        TextView momo = text("Send " + Licence.PRICE + " by " + Licence.MOMO_NETWORK
-                + " to " + Licence.MOMO_NUMBER, 15, 0xFFFFFFFF, Typeface.BOLD);
+        TextView momo = text("Send " + Licence.PRICE + " to " + Licence.MOMO_NUMBER,
+                15, 0xFFFFFFFF, Typeface.BOLD);
+        momo.setGravity(Gravity.CENTER);
         momo.setPadding(dp(14), dp(14), dp(14), dp(14));
         momo.setBackground(chip(this, TEAL, dp(14)));
-        body.addView(momo);
-        TextView copyNumber = text("Copy the number", 13, AMBER, Typeface.BOLD);
-        copyNumber.setPadding(dp(14), dp(12), dp(14), dp(12));
-        copyNumber.setBackground(chip(this, 0xFFFFF1D6, dp(14)));
-        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams momoParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        copyParams.topMargin = dp(8);
-        copyNumber.setOnClickListener(v -> {
+        momoParams.topMargin = dp(14);
+        momo.setOnClickListener(v -> {
             copy(Licence.MOMO_NUMBER);
-            Toast.makeText(this, "Number copied · name on the payment: Ukaab", Toast.LENGTH_SHORT)
-                    .show();
+            Toast.makeText(this, "Number copied · " + Licence.MOMO_NETWORK,
+                    Toast.LENGTH_SHORT).show();
         });
-        body.addView(copyNumber, copyParams);
-        body.addView(text("Use your device code below as the payment reference, then send "
-                + "that code and the reference. You get an unlock code back for this phone; "
-                + "the app has no internet permission, so nothing is checked online.",
-                12, MUTED, Typeface.NORMAL));
+        body.addView(momo, momoParams);
 
-        section(body, "This phone");
-        final String device = Licence.deviceCode(this);
-        TextView code = mono(device, 20, INK);
-        code.setTextIsSelectable(true);
-        code.setPadding(dp(14), dp(12), dp(14), dp(12));
-        code.setBackground(round(0xFFF0EFFF, 12, 0));
-        body.addView(code);
-        TextView copyCode = text("Copy device code", 13, AMBER, Typeface.BOLD);
-        copyCode.setPadding(dp(14), dp(12), dp(14), dp(12));
-        copyCode.setBackground(chip(this, 0xFFFFF1D6, dp(14)));
-        LinearLayout.LayoutParams codeParams = new LinearLayout.LayoutParams(
+        TextView whatsapp = text("Ask for the code on WhatsApp", 15, 0xFFFFFFFF, Typeface.BOLD);
+        whatsapp.setGravity(Gravity.CENTER);
+        whatsapp.setPadding(dp(14), dp(14), dp(14), dp(14));
+        whatsapp.setBackground(chip(this, 0xFF1FA855, dp(14)));
+        whatsapp.setOnClickListener(v -> openWhatsApp());
+        LinearLayout.LayoutParams waParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        codeParams.topMargin = dp(8);
-        copyCode.setOnClickListener(v -> {
-            copy(device);
-            Toast.makeText(this, "Device code copied", Toast.LENGTH_SHORT).show();
+        waParams.topMargin = dp(8);
+        body.addView(whatsapp, waParams);
+
+        TextView paste = text("Copy the WhatsApp line", 13, AMBER, Typeface.BOLD);
+        paste.setGravity(Gravity.CENTER);
+        paste.setPadding(dp(14), dp(12), dp(14), dp(12));
+        paste.setBackground(chip(this, 0xFFFFF1D6, dp(14)));
+        LinearLayout.LayoutParams pasteParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pasteParams.topMargin = dp(8);
+        paste.setOnClickListener(v -> {
+            copy(Licence.WHATSAPP_DISPLAY);
+            Toast.makeText(this, "WhatsApp number copied", Toast.LENGTH_SHORT).show();
         });
-        body.addView(copyCode, codeParams);
+        body.addView(paste, pasteParams);
+
+        body.addView(text("The code is sent after the payment is confirmed, and it changes "
+                + "each month. One code unlocks this phone for " + Licence.DAYS + " days.",
+                12, MUTED, Typeface.NORMAL));
 
         section(body, "Unlock code");
         final EditText entry = new EditText(this);
-        entry.setHint("XXXX-XXXX");
+        entry.setHint("Enter the code");
         entry.setSingleLine(true);
-        entry.setInputType(InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        entry.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         entry.setBackground(round(0xFFF0EFFF, 12, 0));
         entry.setPadding(dp(14), dp(12), dp(14), dp(12));
         holder(entry);
@@ -1286,9 +1279,12 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         redeemParams.topMargin = dp(10);
         redeem.setOnClickListener(v -> {
+            redeem.setEnabled(false);
             String problem = Licence.redeem(this, entry.getText().toString());
+            redeem.setEnabled(true);
             refreshLicence();
             if (problem.isEmpty()) {
+                entry.setText("");
                 Toast.makeText(this, "Unlocked until " + Licence.untilText(this),
                         Toast.LENGTH_LONG).show();
                 onBackPressed();
@@ -1316,6 +1312,37 @@ public final class MainActivity extends Activity {
         overlay(screen, this::refreshLicence);
         back.setOnClickListener(v -> onBackPressed());
         refreshLicence();
+    }
+
+    /** Opens WhatsApp on the owner's line, falling back to the dialer. */
+    private void openWhatsApp() {
+        String message = "Hi, I want the App Inspector unlock code. I have sent "
+                + Licence.PRICE + " by " + Licence.MOMO_NETWORK + ".";
+        try {
+            Intent chat = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                    "https://wa.me/" + Licence.WHATSAPP + "?text="
+                            + android.net.Uri.encode(message)));
+            chat.setPackage("com.whatsapp");
+            startActivity(chat);
+            return;
+        } catch (RuntimeException notInstalled) {
+            // Try the other common WhatsApp package, then plain https.
+        }
+        try {
+            Intent chat = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                    "https://wa.me/" + Licence.WHATSAPP + "?text="
+                            + android.net.Uri.encode(message)));
+            startActivity(chat);
+        } catch (RuntimeException noBrowser) {
+            try {
+                startActivity(new Intent(Intent.ACTION_DIAL,
+                        android.net.Uri.parse("tel:+" + Licence.WHATSAPP)));
+            } catch (RuntimeException noDialer) {
+                copy(Licence.WHATSAPP_DISPLAY);
+                Toast.makeText(this, "WhatsApp line copied: " + Licence.WHATSAPP_DISPLAY,
+                        Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void openStudio() {
