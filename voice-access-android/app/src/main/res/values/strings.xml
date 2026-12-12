@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Voice Local</string>
+    <string name="accessibility_description">Voice Local uses on-device speech recognition and Android accessibility actions to respond to commands. It does not send speech to a server.</string>
+</resources>

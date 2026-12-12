@@ -7,6 +7,8 @@ from the full tip history.
 **Live site:** https://wisdom9116.github.io/UkAaB/
 **Short share link (free):** https://is.gd/ukaabtips — see [SHARE.md](SHARE.md)
 
+**Voice Local Android prototype:** see [`voice-access-android/README.md`](voice-access-android/README.md) for setup and build steps. It is a separate native Android project; it is not part of the UkAaB tips app or published on Google Play.
+
 ---
 
 ## ✍️ Editing the site (admin panel — no code)

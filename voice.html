@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07120f">
+  <meta name="description" content="An offline-first voice control dashboard for supported phone actions.">
+  <title>Voice Control · UkAaB</title>
+  <link rel="manifest" href="voice-manifest.webmanifest">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230c211b'/%3E%3Cpath d='M32 8v48M8 32h48' stroke='%235ee2a0' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="voice.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="voice.html" aria-label="Voice Control home"><span class="brand-mark">V</span><span>voice<span class="brand-light"> / local</span></span></a>
+      <div class="privacy-pill"><span class="privacy-dot"></span><span id="privacy-label">PRIVATE BY DESIGN</span></div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div class="eyebrow"><span class="sparkle">✳</span> YOUR PHONE, HANDS-FREE</div>
+        <h1>Say it.<br><span>Make it happen.</span></h1>
+        <p class="intro-copy">A voice-first shortcut panel for everyday phone actions. Your commands stay on this device.</p>
+      </section>
+
+      <section class="voice-panel" aria-labelledby="voice-heading">
+        <div class="panel-top"><div><div class="panel-label">VOICE CONTROL</div><h2 id="voice-heading">Ready when you are</h2></div><span class="engine-tag" id="engine-tag"><i></i> OFFLINE ENGINE</span></div>
+        <button class="listen-button" id="listen" type="button" aria-label="Start offline voice listening">
+          <span class="listen-ring ring-one"></span><span class="listen-ring ring-two"></span><span class="mic-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg></span>
+        </button>
+        <p class="listen-hint" id="listen-hint">Tap to speak · on-device recognition only</p>
+        <button class="install-pack" id="install-pack" type="button" hidden>↓ &nbsp; Install offline English</button>
+        <div class="transcript" id="transcript" aria-live="polite"><span class="transcript-mark">✦</span><span id="transcript-text">Try “turn on the torch”</span></div>
+        <div class="inline-status" id="inline-status" role="status" aria-live="polite">Checking offline voice support…</div>
+      </section>
+
+      <section class="quick-section" aria-labelledby="quick-heading">
+        <div class="section-head"><div><div class="panel-label">QUICK CONTROLS</div><h2 id="quick-heading">Your shortcuts</h2></div><span class="device-label"><span class="device-dot"></span> THIS DEVICE</span></div>
+        <div class="controls-grid">
+          <button class="control-card torch-card" id="torch-toggle" type="button">
+            <span class="control-icon torch-icon">◉</span><span class="control-title">Flashlight</span><span class="control-meta" id="torch-state">Ready to check</span><span class="card-arrow">↗</span>
+          </button>
+          <button class="control-card" id="vibrate-button" type="button">
+            <span class="control-icon vibration-icon">〰</span><span class="control-title">Vibrate</span><span class="control-meta">Feel a test pulse</span><span class="card-arrow">↗</span>
+          </button>
+          <button class="control-card" id="timer-button" type="button">
+            <span class="control-icon timer-icon">◷</span><span class="control-title">Quick timer</span><span class="control-meta" id="timer-state">Set by voice</span><span class="card-arrow">↗</span>
+          </button>
+          <a class="control-card" id="dialer-link" href="tel:" aria-label="Open phone dialer">
+            <span class="control-icon phone-icon">⌕</span><span class="control-title">Open dialer</span><span class="control-meta">Call a contact</span><span class="card-arrow">↗</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="commands-section">
+        <div class="section-head"><div><div class="panel-label">SPEAK NATURALLY</div><h2>Try a command</h2></div><span class="command-count">4 EXAMPLES</span></div>
+        <div class="command-list">
+          <button class="command-row" data-command="turn on the flashlight"><span class="command-symbol">☼</span><span>“Turn on the flashlight”</span><span class="command-chevron">↗</span></button>
+          <button class="command-row" data-command="vibrate"><span class="command-symbol">≋</span><span>“Vibrate”</span><span class="command-chevron">↗</span></button>
+          <button class="command-row" data-command="set a timer for two minutes"><span class="command-symbol">◷</span><span>“Set a timer for two minutes”</span><span class="command-chevron">↗</span></button>
+          <button class="command-row" data-command="open the phone dialer"><span class="command-symbol">⌕</span><span>“Open the phone dialer”</span><span class="command-chevron">↗</span></button>
+        </div>
+      </section>
+
+      <details class="capabilities">
+        <summary><span>What can this app control?</span><span class="summary-plus">＋</span></summary>
+        <div class="capability-content">
+          <p>This browser app can use supported features like the flashlight, vibration, a timer, and opening your phone dialer. Actual support depends on your browser and device.</p>
+          <p>It cannot change system volume, Wi-Fi, Bluetooth, or other protected settings from a webpage. For those, use Android's built-in assistant or settings. Voice recognition starts only if your browser provides an on-device engine; this app never falls back to cloud recognition.</p>
+        </div>
+      </details>
+      <div class="offline-note"><span class="offline-icon">◉</span><span><b>Works without internet</b><br>App shell and commands are stored on this device. Speech needs an installed offline language pack.</span></div>
+    </main>
+
+    <footer><span>Made to stay on your device.</span><a href="index.html">UkAaB home ↗</a></footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="timer-overlay" id="timer-overlay" hidden>
+    <div class="timer-modal" role="dialog" aria-modal="true" aria-labelledby="timer-title">
+      <button class="modal-close" id="close-timer" aria-label="Close timer">×</button>
+      <span class="modal-icon">◷</span><div class="panel-label">QUICK TIMER</div><h2 id="timer-title">How long?</h2>
+      <div class="timer-options"><button data-seconds="60">1 min</button><button data-seconds="120">2 min</button><button data-seconds="300">5 min</button><button data-seconds="600">10 min</button></div>
+      <div class="timer-custom"><input id="timer-minutes" type="number" min="1" max="180" placeholder="Minutes" inputmode="numeric" aria-label="Timer minutes"><button id="start-custom-timer">Start timer</button></div>
+      <div class="timer-countdown" id="timer-countdown" hidden></div>
+    </div>
+  </div>
+  <script src="voice.js" defer></script>
+</body>
+</html>
