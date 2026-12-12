@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.0.0 (versionCode 1) |
+| Version | 1.0.1 (versionCode 2) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -100,6 +100,14 @@ app-inspector/
 ```
 
 ## Testing status
+
+### 1.0.1 — fixes "Studio does nothing"
+
+The detail and Studio screens were being added to a vertical `LinearLayout` that
+the full-height app list already filled, so they were laid out below the visible
+area. They now stack in a `FrameLayout`. The Studio also shows a short toast on
+open and an error dialog if it cannot start, instead of failing silently.
+
 
 Compiled and dexed against Android API 36, signed with APK signature schemes v2
 and v3, and verified with `apksigner`, `zipalign` and `aapt2` (manifest, minSdk,

@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         holder.setTag(onRemoved);
         holder.setAlpha(0);
-        content.addView(holder, new LinearLayout.LayoutParams(
+        content.addView(holder, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         holder.animate().alpha(1).setDuration(160).start();
         depth++;
@@ -89,7 +89,7 @@ public final class MainActivity extends Activity {
     private TextView count;
     private ListView list;
     private Rows adapter;
-    private LinearLayout content;
+    private FrameLayout content;
     private int depth;
     private String current;
     private Studio studio;
@@ -100,6 +100,7 @@ public final class MainActivity extends Activity {
         showSystem = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SYSTEM, false);
         getWindow().setStatusBarColor(INK);
         getWindow().setNavigationBarColor(PAPER);
+
         buildShell();
         showList();
         loadApps();
@@ -237,8 +238,10 @@ public final class MainActivity extends Activity {
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
+        // A FrameLayout: the list is layer zero and detail/Studio screens sit
+        // on top of it. A vertical LinearLayout would lay them out below the
+        // (full-height) list, off screen.
+        content = new FrameLayout(this);
 
         list = new ListView(this);
         list.setDivider(null);
@@ -253,7 +256,7 @@ public final class MainActivity extends Activity {
             picked.icon = null; // icons never survive a save/restore; reload them
             open(picked);
         });
-        content.addView(list, new LinearLayout.LayoutParams(
+        content.addView(list, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         root.addView(content, new LinearLayout.LayoutParams(
@@ -526,7 +529,7 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         overlay.addView(column);
         current = app.packageName;
-        content.addView(overlay, new LinearLayout.LayoutParams(
+        content.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlay.setAlpha(0);
         overlay.animate().alpha(1).setDuration(160).start();
@@ -605,8 +608,19 @@ public final class MainActivity extends Activity {
     }
 
     private void openStudio() {
-        studio = new Studio(this);
-        studio.open();
+        // A short confirmation makes a mis-tap obvious, and any failure is shown
+        // instead of leaving the screen unchanged.
+        Toast.makeText(this, "Opening Studio…", Toast.LENGTH_SHORT).show();
+        try {
+            studio = new Studio(this);
+            studio.open();
+        } catch (Throwable error) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Studio could not open")
+                    .setMessage(error.toString())
+                    .setPositiveButton("OK", null)
+                    .show();
+        }
     }
 
     // ------------------------------------------------------------- behaviour
@@ -614,7 +628,7 @@ public final class MainActivity extends Activity {
     private void showList() {
         depth = 0;
         content.removeAllViews();
-        content.addView(list, new LinearLayout.LayoutParams(
+        content.addView(list, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
@@ -698,7 +712,7 @@ public final class MainActivity extends Activity {
         column.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         overlay.addView(column);
-        content.addView(overlay, new LinearLayout.LayoutParams(
+        content.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         depth++;
     }

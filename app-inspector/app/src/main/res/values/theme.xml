@@ -9,5 +9,8 @@
         <item name="android:statusBarColor">@color/ink</item>
         <item name="android:navigationBarColor">@color/paper</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <!-- Draw the indigo header behind the status bar on Android 15+, where
+             apps are edge-to-edge whether they ask or not. -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 </resources>
