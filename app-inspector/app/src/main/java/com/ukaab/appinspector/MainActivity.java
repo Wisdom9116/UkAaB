@@ -61,6 +61,52 @@ public final class MainActivity extends Activity {
         return shape;
     }
 
+    /**
+     * Runs screen-building code and, if anything at all goes wrong, shows what
+     * happened instead of letting the exception reach the main thread and kill
+     * the app. A half-built screen is removed so the user is left where they were.
+     */
+    void guard(String what, Runnable build) {
+        int before = depth;
+        try {
+            build.run();
+        } catch (Throwable error) {
+            while (depth > before) {
+                if (content.getChildCount() == 0) {
+                    depth = 0;
+                    break;
+                }
+                View last = content.getChildAt(content.getChildCount() - 1);
+                Object tag = last.getTag();
+                if (tag instanceof Runnable) ((Runnable) tag).run();
+                content.removeViewAt(content.getChildCount() - 1);
+                depth--;
+            }
+            if (depth < 0) depth = 0;
+            showFault(what, error);
+        }
+    }
+
+    /** A readable explanation of a failed screen, with the detail tucked away. */
+    private void showFault(String what, Throwable error) {
+        String detail = error.getClass().getSimpleName()
+                + (error.getMessage() == null ? "" : ": " + error.getMessage());
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(what + " failed")
+                    .setMessage("This screen could not be built, so the app stayed where it was. "
+                            + "\n\n" + detail)
+                    .setPositiveButton("OK", null)
+                    .show();
+        } catch (Throwable fallback) {
+            try {
+                Toast.makeText(this, what + " failed · " + detail, Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {
+                // Nothing left to say it with; the app stays usable regardless.
+            }
+        }
+    }
+
     /** Stacks a full-screen view on top of the current screen. */
     void overlay(View view, Runnable onRemoved) {
         FrameLayout holder = new FrameLayout(this);
@@ -272,7 +318,7 @@ public final class MainActivity extends Activity {
         list.setOnItemClickListener((parent, view, position, id) -> {
             AppInfoLoader.Item picked = shown.get(position);
             picked.icon = null; // icons never survive a save/restore; reload them
-            open(picked);
+            guard("Opening " + picked.label, () -> open(picked));
         });
         content.addView(list, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -444,6 +490,10 @@ public final class MainActivity extends Activity {
     }
 
     private void open(AppInfoLoader.Item app) {
+        guard("Opening " + app.label, () -> detailScreen(app));
+    }
+
+    private void detailScreen(AppInfoLoader.Item app) {
         if (app.icon == null) app.icon = getPackageManager().getDefaultActivityIcon();
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(PAPER);
@@ -507,7 +557,9 @@ public final class MainActivity extends Activity {
         row(body, "APK size", AppInfoLoader.size(app.bytes));
         row(body, "Installed", AppInfoLoader.date(app.installed));
         row(body, "Updated", AppInfoLoader.date(app.updated));
-        row(body, "Installed by", app.installer.isEmpty() ? "unknown / sideloaded" : app.installer);
+        String from = app.installer == null || app.installer.isEmpty()
+                ? "unknown / sideloaded" : app.installer;
+        row(body, "Installed by", from);
 
         TextView files = text("Files inside this app", 15, 0xFFFFFFFF, Typeface.BOLD);
         files.setGravity(Gravity.CENTER);
@@ -702,6 +754,10 @@ public final class MainActivity extends Activity {
 
     /** Browses the files inside any installed app's APK. */
     private void openFiles(AppInfoLoader.Item app) {
+        guard("Opening " + app.label + " files", () -> openFilesScreen(app));
+    }
+
+    private void openFilesScreen(AppInfoLoader.Item app) {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(PAPER);
         LinearLayout column = new LinearLayout(this);
@@ -802,6 +858,10 @@ public final class MainActivity extends Activity {
     }
 
     private void openFile(AppInfoLoader.Item app, PackageFiles.Entry entry) {
+        guard("Opening " + entry.path, () -> openFileScreen(app, entry));
+    }
+
+    private void openFileScreen(AppInfoLoader.Item app, PackageFiles.Entry entry) {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(PAPER);
         LinearLayout column = new LinearLayout(this);
@@ -895,6 +955,10 @@ public final class MainActivity extends Activity {
 
     /** Edits a text file inside an installed app, then repacks the APK. */
     private void editInApk(AppInfoLoader.Item app, PackageFiles.Entry entry, String text) {
+        guard("Editing " + entry.path, () -> editFileScreen(app, entry, text));
+    }
+
+    private void editFileScreen(AppInfoLoader.Item app, PackageFiles.Entry entry, String text) {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(PAPER);
         LinearLayout column = new LinearLayout(this);
@@ -993,6 +1057,10 @@ public final class MainActivity extends Activity {
      * what is out of reach (the instruction stream), rather than pretending.
      */
     void editDex(String packageName, PackageFiles.Entry entry) {
+        guard("Editing " + entry.path, () -> editDexScreen(packageName, entry));
+    }
+
+    private void editDexScreen(String packageName, PackageFiles.Entry entry) {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(PAPER);
         LinearLayout column = new LinearLayout(this);
@@ -1179,6 +1247,10 @@ public final class MainActivity extends Activity {
      * owner, which is stated plainly instead of pretending it is automatic.
      */
     void showPaywall(String what) {
+        guard("Opening the unlock screen", () -> paywallScreen(what));
+    }
+
+    private void paywallScreen(String what) {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(PAPER);
         LinearLayout column = new LinearLayout(this);

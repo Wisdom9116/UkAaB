@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.5.0 (versionCode 7) |
+| Version | 1.5.1 (versionCode 8) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -203,6 +203,15 @@ On a phone with 359 apps that turns a multi-second blank first screen into a lis
 you can scroll while icons fill in.
 
 ## Testing status
+
+### 1.5.1 — fix: app closed when a row was tapped
+
+1.4.0 stopped looking up the installer package for list rows to make startup
+faster, which left `Item.installer` null; the detail screen called
+`installer.isEmpty()` on the first tap and took the app down. Fields that the UI
+dereferences now default to empty strings, and every screen builder runs through
+a guard: if one fails, the half-built screen is removed, an explanation is shown,
+and the app stays on the list instead of closing.
 
 ### 1.5.0 — one unlock code, WhatsApp, tamper checks
 

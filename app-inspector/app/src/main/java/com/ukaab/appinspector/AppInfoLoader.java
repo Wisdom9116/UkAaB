@@ -37,9 +37,9 @@ final class AppInfoLoader {
 
     static final class Item {
         long bytes;
-        String packageName;
-        String label;
-        String version;
+        String packageName = "";
+        String label = "";
+        String version = "—";
         long versionCode;
         int targetSdk;
         int minSdk;
@@ -52,7 +52,8 @@ final class AppInfoLoader {
         boolean iconLoading;
         List<String> permissions = Collections.emptyList();
         List<String> certs = Collections.emptyList();
-        String installer;
+        /** Never null: "" means the system did not say. */
+        String installer = "";
     }
 
     private AppInfoLoader() {

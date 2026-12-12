@@ -23,7 +23,8 @@ final class Report {
         line(out, "Target SDK     " + sdk(app.targetSdk));
         line(out, "Installed      " + AppInfoLoader.date(app.installed));
         line(out, "Updated        " + AppInfoLoader.date(app.updated));
-        line(out, "Source         " + (app.installer.isEmpty() ? "sideloaded / unknown" : app.installer));
+        line(out, "Source         " + (app.installer == null || app.installer.isEmpty()
+                ? "sideloaded / unknown" : app.installer));
         line(out, "Type           " + (app.system ? "system app" : "user app"));
         line(out, "Enabled        " + (app.enabled ? "yes" : "no"));
         line(out, "");
