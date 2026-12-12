@@ -17,7 +17,7 @@ already exposes.
 | | |
 | --- | --- |
 | Package | `com.ukaab.appinspector` |
-| Version | 1.8.0 (versionCode 11) |
+| Version | 1.8.1 (versionCode 12) |
 | Android | 8.0+ (minSdk 26), targetSdk 36 |
 | APK | [`AppInspector.apk`](AppInspector.apk) (~490 KB, includes the Studio's copy of the game) |
 | Permissions | `QUERY_ALL_PACKAGES` only (needed on Android 11+ to list apps) |
@@ -317,6 +317,21 @@ bench opens the exact system screen that does it and says so, instead of showing
 button that pretends.
 
 ## Testing status
+
+### 1.8.1 — fix: the fix and compiler buttons closed with a looper error
+
+Tapping **Compile** or any bench action showed *"Open the compiler failed · Can't create
+handler inside thread Thread[apk-work,5,main] that has not called Looper.prepare()"*.
+The bench ran its click work through the helper meant for file reading, which hands the
+work to a background thread — and those actions build a screen. Building a view, a dialog
+or a toast needs a thread with a looper, which only the main thread has.
+
+`runSafely` now runs every screen-touching action on the main thread (and moves itself
+there when called from anywhere else), `safely` stays for pure file work, `overlay`
+moves itself to the main thread instead of throwing, `toast` re-posts itself to the main
+thread when called from a worker, and compiling a large file happens on a worker with
+the verdict posted back to the UI. The header title also gets its own line — the plan and
+Studio chips used to squeeze "App Inspector" into a one-character column.
 
 ### 1.8.0 — compiler and fix bench
 

@@ -165,8 +165,16 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Stacks a full-screen view on top of the current screen. */
+    /**
+     * Stacks a full-screen view on top of the current screen. Building a view off the main
+     * thread throws ({@code Looper.prepare()}); rather than ever failing that way, the call is
+     * moved to the main thread and the screen still appears.
+     */
     void overlay(View view, Runnable onRemoved) {
+        if (!isUiThread()) {
+            runOnUiThread(() -> overlay(view, onRemoved));
+            return;
+        }
         FrameLayout holder = new FrameLayout(this);
         holder.setBackgroundColor(PAPER);
         holder.addView(view, new FrameLayout.LayoutParams(
@@ -251,30 +259,41 @@ public final class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
 
-        LinearLayout titleRow = new LinearLayout(this);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        // The name sits on its own line: a long chip in the same row used to squeeze it into a
+        // one-character column.
         TextView title = text("App Inspector", 24, 0xFFFFFFFF, Typeface.BOLD);
-        titleRow.addView(title, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        header.addView(title);
+
+        // Chips share the next line: app count, plan, Studio.
+        LinearLayout chipRow = new LinearLayout(this);
+        chipRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams chipRowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipRowParams.topMargin = dp(8);
         count = text("", 13, 0xFFB9BAE0, Typeface.NORMAL);
-        count.setGravity(Gravity.END);
-        titleRow.addView(count);
+        count.setSingleLine(true);
+        count.setPadding(0, 0, dp(10), 0);
+        chipRow.addView(count);
         licenceChip = text("", 13, 0xFF0E2422, Typeface.BOLD);
         licenceChip.setPadding(dp(12), dp(7), dp(12), dp(7));
+        licenceChip.setSingleLine(true);
         licenceChip.setBackground(chip(this, 0xFFFFF1D6, dp(18)));
         licenceChip.setOnClickListener(v -> showPaywall(null));
-        titleRow.addView(licenceChip);
+        chipRow.addView(licenceChip);
 
         TextView studio = text("Studio", 13, 0xFF0E2422, Typeface.BOLD);
         studio.setPadding(dp(14), dp(7), dp(14), dp(7));
+        studio.setSingleLine(true);
         studio.setBackground(chip(this, 0xFF9BE7E2, dp(18)));
         LinearLayout.LayoutParams studioParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         studioParams.leftMargin = dp(12);
         studio.setContentDescription("Open the game Studio");
         studio.setOnClickListener(v -> openStudio());
-        titleRow.addView(studio, studioParams);
-        header.addView(titleRow);
+        chipRow.addView(studio, studioParams);
+        header.addView(chipRow, chipRowParams);
 
         search = new EditText(this);
         search.setHint("Search name or package");
@@ -817,7 +836,35 @@ public final class MainActivity extends Activity {
                 () -> content.removeView(overlay)).start();
     }
 
-    /** Runs APK work off the UI thread and reports any failure instead of dying. */
+    /**
+     * Runs work that touches the screen. Building a dialog, an overlay or any view off the main
+     * thread throws "Can't create handler inside thread that has not called Looper.prepare()",
+     * so everything on the UI path runs here on the main thread, with the same guard a screen
+     * build gets: a failure is explained, never fatal.
+     */
+    void runSafely(String what, Runnable task) {
+        if (!isUiThread()) {
+            runOnUiThread(() -> {
+                try {
+                    task.run();
+                } catch (Throwable error) {
+                    showFault(what, error);
+                }
+            });
+            return;
+        }
+        try {
+            task.run();
+        } catch (Throwable error) {
+            showFault(what, error);
+        }
+    }
+
+    private boolean isUiThread() {
+        return android.os.Looper.myLooper() == android.os.Looper.getMainLooper();
+    }
+
+    /** Work that only reads files and bytes: safe on a background thread, results on the UI. */
     private void safely(String what, Runnable task) {
         new Thread(() -> {
             try {
@@ -1601,11 +1648,11 @@ public final class MainActivity extends Activity {
                         .setTitle(action.title)
                         .setMessage(action.detail + "\n\nThis cannot be undone.")
                         .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Do it", (dialog, which) -> safely(action.title,
-                                action.run))
+                        .setPositiveButton("Do it", (dialog, which)
+                                -> runSafely(action.title, action.run))
                         .show();
             } else {
-                safely(action.title, action.run);
+                runSafely(action.title, action.run);
             }
         });
         card.addView(run, new LinearLayout.LayoutParams(
@@ -1654,6 +1701,7 @@ public final class MainActivity extends Activity {
     private void repairNow(AppInfoLoader.Item app) {
         Toast.makeText(this, "Repairing a copy…", Toast.LENGTH_SHORT).show();
         safely("Repairing " + app.label, () -> {
+            // Only the byte work runs off the main thread; the dialog is built on the UI thread.
             final Fixes.Repair repair = Fixes.repair(this, app.packageName);
             runOnUiThread(() -> {
                 if (repair.error != null && !repair.error.isEmpty()) {
@@ -1665,7 +1713,7 @@ public final class MainActivity extends Activity {
                 for (String line : repair.notes) message.append(line).append('\n');
                 message.append('\n').append(AppInfoLoader.size(repair.bytesBefore)).append(" → ")
                         .append(AppInfoLoader.size(repair.bytesAfter));
-                new AlertDialog.Builder(this)
+                new AlertDialog.Builder(MainActivity.this)
                         .setTitle("Repaired copy ready")
                         .setMessage(message.toString().trim())
                         .setNegativeButton("Close", null)
@@ -1697,13 +1745,13 @@ public final class MainActivity extends Activity {
 
     private void signatureNow(AppInfoLoader.Item app) {
         String state = Fixes.signatureState(this, app.packageName);
-        new AlertDialog.Builder(this)
+        runSafely("Signature", () -> new AlertDialog.Builder(this)
                 .setTitle("Signature")
                 .setMessage(state.isEmpty()
                         ? "This phone will not report the signature for " + app.label + "."
                         : app.label + " is " + state + ".")
                 .setPositiveButton("Close", null)
-                .show();
+                .show());
     }
 
     private void shareApk(File apk) {
@@ -1876,7 +1924,7 @@ public final class MainActivity extends Activity {
             doIt.setBackground(chip(this, TEAL, dp(10)));
             doIt.setOnClickListener(v -> {
                 if (fixApp == null) return;
-                safely("Fixing " + fixApp.label, () -> runFix(check.key, fixApp));
+                runSafely("Fixing " + fixApp.label, () -> runFix(check.key, fixApp));
             });
             LinearLayout.LayoutParams doParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

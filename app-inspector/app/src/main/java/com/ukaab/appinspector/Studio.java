@@ -784,27 +784,15 @@ final class Studio {
 
         final DexForge.Result[] last = new DexForge.Result[1];
         Runnable run = () -> {
-            String text = editor.getText().toString();
+            final String text = editor.getText().toString();
             saveSource(text);
-            DexForge.Result result = DexForge.compile(text);
-            last[0] = result;
-            StringBuilder out = new StringBuilder();
-            if (!result.error.isEmpty()) {
-                out.append("✗ ").append(result.error);
-            } else {
-                out.append("✓ ").append(result.classes).append(" class");
-                if (result.classes != 1) out.append("es");
-                out.append(" · ").append(result.methods).append(" method");
-                if (result.methods != 1) out.append("s");
-                out.append(" · ").append(result.bytes).append(" bytes\n");
-                out.append("Read back: ").append(result.dump.replace('\n', ' ').trim());
-            }
-            for (DexForge.Note note : result.notes) {
-                out.append('\n').append(note.error ? "! " : "· ").append(note.text);
-            }
-            report.setText(out.toString());
-            toast(result.error.isEmpty() ? "Compiled — " + result.bytes + " bytes"
-                    : "Not compiled: see the line below");
+            report.setText("Compiling…");
+            // A long file takes real work: assemble off the UI thread, show the answer on it.
+            new Thread(() -> {
+                final DexForge.Result result = DexForge.compile(text);
+                last[0] = result;
+                activity.runOnUiThread(() -> showCompiled(result, report));
+            }, "compiler").start();
         };
         compile.setOnClickListener(v -> run.run());
         put.setOnClickListener(v -> {
@@ -814,6 +802,27 @@ final class Studio {
             }
             putDex(last[0]);
         });
+    }
+
+    /** Puts the compiler's verdict on screen, in a form that fits the strip. */
+    private void showCompiled(DexForge.Result result, TextView report) {
+        StringBuilder out = new StringBuilder();
+        if (!result.error.isEmpty()) {
+            out.append("✗ ").append(result.error);
+        } else {
+            out.append("✓ ").append(result.classes).append(" class");
+            if (result.classes != 1) out.append("es");
+            out.append(" · ").append(result.methods).append(" method");
+            if (result.methods != 1) out.append("s");
+            out.append(" · ").append(result.bytes).append(" bytes\n");
+            out.append("Read back: ").append(result.dump.replace('\n', ' ').trim());
+        }
+        for (DexForge.Note note : result.notes) {
+            out.append('\n').append(note.error ? "! " : "· ").append(note.text);
+        }
+        report.setText(out.toString());
+        toast(result.error.isEmpty() ? "Compiled — " + result.bytes + " bytes"
+            : "Not compiled: see the line below");
     }
 
     private String source() {
@@ -839,21 +848,27 @@ final class Studio {
             toast("This app's APK cannot be read on this device");
             return;
         }
-        String name = nextDexName(apk);
-        try {
-            File out = new File(Zips.exportsDir(activity), currentPackage + "-compiled.apk");
-            PackageFiles.addFileInto(new File(apk), out, name, result.dex);
-            String message = name + " added · " + result.bytes + " bytes. The copy is unsigned, "
-                    + "so it will only install after signing.";
-            new AlertDialog.Builder(activity)
-                    .setTitle("Written into a copy")
-                    .setMessage(message + "\n\nShare the copy now, or open Files to check it.")
-                    .setNegativeButton("Close", null)
-                    .setNeutralButton("Share APK", (d, w) -> share(out))
-                    .show();
-        } catch (Exception failed) {
-            toast("Could not write the dex: " + failed.getMessage());
-        }
+        final String name = nextDexName(apk);
+        toast("Writing " + name + "…");
+        // Copying a whole APK is disk work: keep it off the UI thread, talk to the UI from it.
+        new Thread(() -> {
+            try {
+                final File out = new File(Zips.exportsDir(activity), currentPackage + "-compiled.apk");
+                PackageFiles.addFileInto(new File(apk), out, name, result.dex);
+                final String message = name + " added · " + result.bytes + " bytes.";
+                activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
+                        .setTitle("Written into a copy")
+                        .setMessage(message + "\n\nThe copy is unsigned, so sign it in the Studio "
+                                + "before installing — or share it as a backup.")
+                        .setNegativeButton("Close", null)
+                        .setNeutralButton("Share APK", (d, w) -> share(out))
+                        .show());
+            } catch (Exception failed) {
+                final String reason = failed.getClass().getSimpleName()
+                        + (failed.getMessage() == null ? "" : " · " + failed.getMessage());
+                activity.runOnUiThread(() -> toast("Could not write the dex: " + reason));
+            }
+        }, "compiler-write").start();
     }
 
     /** classes.dex, classes2.dex … whichever number is free, so nothing is overwritten. */
@@ -1219,7 +1234,12 @@ final class Studio {
         return params;
     }
 
+    /** A toast needs a looper thread; called from a worker it is moved to the main thread. */
     private void toast(String message) {
+        if (android.os.Looper.myLooper() == null) {
+            activity.runOnUiThread(() -> toast(message));
+            return;
+        }
         Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
     }
 }
