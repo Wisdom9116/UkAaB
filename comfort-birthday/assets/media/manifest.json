@@ -2,9 +2,21 @@
   "items": [
     {
       "src": "01-beach-grid.jpg",
+      "full": "01-beach.jpg",
       "alt": "Comfort Yevu barefoot in the waves, arms open, laughing on a palm-lined beach",
-      "caption": "Barefoot in the waves",
-      "full": "01-beach.jpg"
+      "caption": "Barefoot in the waves"
+    },
+    {
+      "src": "03-sisters-grid.jpg",
+      "full": "03-sisters.jpg",
+      "alt": "Comfort pulling a playful face beside her younger sister in matching bright blue tops",
+      "caption": "Sisters, always"
+    },
+    {
+      "src": "02-family-mirror-grid.jpg",
+      "full": "02-family-mirror.jpg",
+      "alt": "A mirror selfie: Comfort smiling in the background while her brother photographs them both in a vivid patterned shirt",
+      "caption": "Mirror selfie with the brother"
     }
   ],
   "_readme": "Every entry appears in the gallery. src/poster/full are relative to assets/media/. full = optional larger file for the click-to-enlarge view. caption = label, alt = screen-reader text."
