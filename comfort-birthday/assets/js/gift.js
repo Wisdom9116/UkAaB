@@ -123,6 +123,91 @@
     // else: stays disabled with the friendly fallback message already in the HTML.
   }
 
+  /* -------------------------------------------------- quick amounts */
+  function amounts() {
+    const chips = Array.from(document.querySelectorAll(".amount-chip"));
+    const echo = $("#amount-echo");
+    if (!chips.length) return;
+
+    const setEcho = (value) => {
+      if (!echo) return;
+      if (value === "custom") {
+        echo.innerHTML = "Sending <strong>your own amount</strong> — every cedi counts!";
+      } else {
+        echo.innerHTML = "Sending <strong>GH₵ " + value + "</strong> — thank you!";
+      }
+    };
+
+    chips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        let value = chip.dataset.amount;
+        if (value === "custom") {
+          const typed = window.prompt("How much would you like to send? (GH₵)", "150");
+          if (!typed) return;
+          value = String(typed).replace(/[^0-9.]/g, "") || "custom";
+        }
+        chips.forEach((c) => c.classList.toggle("is-active", c === chip));
+        setEcho(value);
+      });
+    });
+  }
+
+  /* -------------------------------------------------- share + QR */
+  function share() {
+    const native = $("#share-btn");
+    const url = "https://wisdom9116.github.io/UkAaB/comfort-birthday/";
+    if (native && navigator.share) {
+      native.hidden = false;
+      native.addEventListener("click", () => {
+        navigator
+          .share({
+            title: "Happy Birthday, Comfort Yevu 🎂",
+            text: "Our dearest Gɔmpɔ — a little page made with love.",
+            url,
+          })
+          .catch(() => {});
+      });
+    }
+
+    const qrBtn = $("#qr-btn");
+    const qrDlg = $("#qr-dialog");
+    if (qrBtn && qrDlg) {
+      qrBtn.addEventListener("click", () => {
+        if (typeof qrDlg.showModal === "function") qrDlg.showModal();
+        else qrDlg.setAttribute("open", "");
+      });
+      qrDlg.addEventListener("click", (e) => {
+        const r = qrDlg.getBoundingClientRect();
+        const outside = e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right;
+        if (outside) qrDlg.close();
+      });
+    }
+  }
+
+  /* -------------------------------------- mobile sticky contribute bar */
+  function mobileBar() {
+    if (document.querySelector(".mobile-gift-bar")) return;
+    const bar = document.createElement("a");
+    bar.className = "mobile-gift-bar";
+    bar.href = "#gift";
+    bar.innerHTML =
+      '<span class="mgb-icon" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 9.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5Z"/><path d="M3 6.5h18v3H3zM12 20V6.5"/></svg>' +
+      "</span><span class='mgb-text'>Contribute a gift for Comfort</span>" +
+      '<span class="mgb-arrow" aria-hidden="true">→</span>';
+    document.body.appendChild(bar);
+
+    const gift = $("#gift");
+    const show = () => {
+      const pastHero = window.scrollY > window.innerHeight * 0.6;
+      const inGift = gift ? gift.getBoundingClientRect().top < window.innerHeight * 0.85 &&
+                            gift.getBoundingClientRect().bottom > 0 : false;
+      bar.classList.toggle("is-visible", pastHero && !inGift);
+    };
+    show();
+    window.addEventListener("scroll", show, { passive: true });
+  }
+
   /* --------------------------------------------------------------- boot */
   function init() {
     document.querySelectorAll("[data-copy]").forEach((b) => {
@@ -142,6 +227,9 @@
     }
 
     wireFlutterwave();
+    amounts();
+    share();
+    mobileBar();
 
     const dlg = $("#thanks-dialog");
     if (dlg) {

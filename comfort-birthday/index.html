@@ -46,13 +46,26 @@
 
   <!-- ============ NAV ============ -->
   <header class="topbar" id="topbar">
-    <nav aria-label="Page sections">
-      <a href="#letter">The letter</a>
-      <a href="#blessings" data-optional>Blessings</a>
-      <a href="#wall" class="monogram" aria-label="Back to top">C·Y</a>
-      <a href="#gallery" data-optional>Her world</a>
-      <a href="#gift">Gift</a>
-    </nav>
+    <div class="nav-inner">
+      <a href="#top" class="brand" aria-label="Comfort Yevu — back to top">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 3.2c3.2 1.9 5.4 5 5.4 8.4 0 3.9-2.9 7.5-5.4 9.4-2.5-1.9-5.4-5.5-5.4-9.4 0-3.4 2.2-6.5 5.4-8.4Z"/></svg>
+        </span>
+        <span class="brand-word">Comfort<span class="brand-amp">&nbsp;·&nbsp;</span><em>Gɔmpɔ</em></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Page sections">
+        <a href="#letter">The letter</a>
+        <a href="#blessings" data-optional>Blessings</a>
+        <a href="#gallery" data-optional>Her world</a>
+        <a href="#wishes">Wishes</a>
+      </nav>
+
+      <a href="#gift" class="nav-cta">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 9.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5Z"/><path d="M3 6.5h18v3H3zM12 20V6.5"/><path d="M12 6.5S10.6 3 8.4 3a2 2 0 0 0 0 3.5h3.6Zm0 0S13.4 3 15.6 3a2 2 0 0 1 0 3.5H12Z"/></svg>
+        <span>Contribute</span>
+      </a>
+    </div>
   </header>
 
   <main>
@@ -241,7 +254,30 @@
           </blockquote>
         </div>
 
-        <p class="wall-note" data-reveal>Want to leave a wish? Tell Wisdom and it will be pinned right here. ✨</p>
+        <div class="guestbook" data-reveal>
+          <div class="gb-head">
+            <span class="gb-title">Add your own wish</span>
+            <span class="gb-sub">Your note is saved on your device, then sent to Comfort on WhatsApp — one tap.</span>
+          </div>
+          <form class="gb-form" id="gb-form" novalidate>
+            <label class="gb-field">
+              <span>Your name</span>
+              <input id="gb-name" name="name" type="text" maxlength="60" autocomplete="name" placeholder="e.g. Aunty Dora" required />
+            </label>
+            <label class="gb-field gb-field-wide">
+              <span>Your birthday wish</span>
+              <textarea id="gb-wish" name="wish" rows="3" maxlength="420" placeholder="Write something she'll keep…" required></textarea>
+            </label>
+            <button class="btn btn-solid" type="submit">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 11.5A7.5 7.5 0 0 1 8.4 18L4 19.5l1.6-4.2A7.5 7.5 0 1 1 20 11.5Z"/></svg>
+              <span>Sign the card</span>
+            </button>
+          </form>
+          <p class="gb-status" id="gb-status" role="status" aria-live="polite"></p>
+          <ul class="gb-list" id="gb-list" aria-label="Wishes you have signed"></ul>
+        </div>
+
+        <p class="wall-note" data-reveal>Wishes are collected here and sent straight to Comfort. ✨</p>
       </div>
     </section>
 
@@ -348,7 +384,16 @@
             </div>
             <p class="gift-number" id="momo-number" aria-label="Mobile money number">0553 588 151</p>
             <p class="gift-name">Comfort Yevu</p>
-            <p class="gift-hint">Dial <strong>*170#</strong> → Send Money → <strong>0553588151</strong>, or copy the number below.</p>
+            <p class="gift-hint">Tap an amount, then dial <strong>*170#</strong> → Send Money → <strong>0553588151</strong>.</p>
+
+            <div class="amount-chips" role="group" aria-label="Suggested gift amount">
+              <button type="button" class="amount-chip" data-amount="50">GH₵ 50</button>
+              <button type="button" class="amount-chip is-active" data-amount="100">GH₵ 100</button>
+              <button type="button" class="amount-chip" data-amount="200">GH₵ 200</button>
+              <button type="button" class="amount-chip" data-amount="500">GH₵ 500</button>
+              <button type="button" class="amount-chip amount-chip-custom" data-amount="custom">Other</button>
+            </div>
+            <p class="amount-echo" id="amount-echo" aria-live="polite">Sending <strong>GH₵ 100</strong> — thank you!</p>
 
             <div class="gift-actions">
               <button type="button" class="btn btn-solid" id="copy-momo" data-copy="0553588151">
@@ -380,9 +425,9 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19"/></svg>
                 <span>Pay with card</span>
               </button>
-              <a class="btn btn-ghost" href="https://flutterwave.com/" target="_blank" rel="noopener">
-                How it works
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+              <a class="btn btn-ghost" href="https://wa.me/233553588151?text=Happy%20birthday%2C%20G%C9%94mp%C9%94!%20I%20just%20sent%20a%20little%20gift%20for%20your%20big%20day%20%E2%9D%A4%EF%B8%8F" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 11.5A7.5 7.5 0 0 1 8.4 18L4 19.5l1.6-4.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 9.5c.4 1.9 1.6 3.1 3.5 3.5"/></svg>
+                Tell her on WhatsApp
               </a>
             </div>
 
@@ -393,8 +438,34 @@
 
         <p class="gift-foot" data-reveal>No amount is too small, and no gift is expected. Love, prayer and a message on the wall
         are gifts too. 💛</p>
+
+        <div class="share-row" data-reveal>
+          <a class="btn btn-ghost" href="https://wa.me/?text=Happy%20birthday%2C%20Comfort!%20%F0%9F%8E%82%20We%20made%20you%20a%20little%20page%20%E2%80%94%20come%20see%3A%20https%3A%2F%2Fwisdom9116.github.io%2FUkAaB%2Fcomfort-birthday%2F" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 11.5A7.5 7.5 0 0 1 8.4 18L4 19.5l1.6-4.2A7.5 7.5 0 1 1 20 11.5Z"/></svg>
+            Share on WhatsApp
+          </a>
+          <button type="button" class="btn btn-ghost" id="share-btn" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg>
+            Share the page
+          </button>
+          <button type="button" class="btn btn-ghost" id="qr-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M13.5 13.5h3v3h-3zM17.5 17.5h3v3h-3z"/></svg>
+            Show QR code
+          </button>
+        </div>
       </div>
     </section>
+
+    <!-- ============ QR DIALOG ============ -->
+    <dialog class="qr-dialog" id="qr-dialog" aria-labelledby="qr-title">
+      <form method="dialog">
+        <h3 id="qr-title">Scan to open Comfort's page</h3>
+        <p>Perfect for the party — print it, or let guests scan straight from your screen.</p>
+        <img src="assets/img/page-qr.png" width="320" height="320" alt="QR code linking to Comfort's birthday page" />
+        <p class="qr-url">wisdom9116.github.io/UkAaB/comfort-birthday</p>
+        <button class="btn btn-solid" value="close">Done</button>
+      </form>
+    </dialog>
 
     <!-- ============ THANK-YOU DIALOG ============ -->
     <dialog class="thanks-dialog" id="thanks-dialog" aria-labelledby="thanks-title">
@@ -441,5 +512,6 @@
 
   <script src="assets/js/main.js" defer></script>
   <script src="assets/js/gift.js" defer></script>
+  <script src="assets/js/guestbook.js" defer></script>
 </body>
 </html>
