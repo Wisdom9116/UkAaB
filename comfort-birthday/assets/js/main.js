@@ -165,6 +165,7 @@
         img.alt = item.alt || "Comfort Yevu — " + caption;
         img.loading = i < 3 ? "eager" : "lazy";
         img.decoding = "async";
+        img.addEventListener("error", () => fig.remove());
         fig.appendChild(img);
       }
 
@@ -188,9 +189,10 @@
     });
 
     if (!frag.childNodes.length) return;
+    const before = items.length;
     grid.appendChild(frag);
     grid.hidden = false;
-    placeholder.hidden = true;
+    placeholder.hidden = before > 3; // keep frames on the wall while more memories are coming
     reveals();
   }
 
@@ -212,7 +214,8 @@
       content.appendChild(v);
     } else {
       const img = document.createElement("img");
-      img.src = sourceFig.querySelector("img").currentSrc || sourceFig.querySelector("img").src;
+      img.src = item.full ? "assets/media/" + item.full
+                          : sourceFig.querySelector("img").currentSrc || sourceFig.querySelector("img").src;
       img.alt = caption;
       content.appendChild(img);
     }
