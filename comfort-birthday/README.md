@@ -76,6 +76,34 @@ Swap them for the real people once everyone has sent their messages. Note: one n
 spells the pet name "Ngɔmɔ" (a common variant) — change it to `Gɔmpɔ` if the family
 spells it only one way.
 
+## 💛 Gifts & contributions
+
+The **Gift** section (`#gift`) shows her Mobile Money number **0553 588 151**
+(MTN, Comfort Yevu) with a one-tap copy button and a `tel:` shortcut.
+
+### Switching on Flutterwave card payments
+
+Flutterwave needs a merchant account — the keys can't be invented here. Two options:
+
+1. **Payment link (recommended, no code).**
+   In your Flutterwave dashboard: *Store / Payment Links → New link*, set it up
+   for GHS, then paste the URL into `assets/js/gift.js`:
+
+   ```js
+   flutterwaveLink: "https://flutterwave.com/pay/comfort-birthday",
+   ```
+
+   The "Pay with card" button unlocks automatically, and guests pay in their own
+   currency on Flutterwave's secure page.
+
+2. **Inline checkout on the page.** Fill in `publicKey` **and** `txRef` in the
+   same CONFIG block. ⚠️ Only ever put a **public** key in this file — a secret
+   key here would be readable by every visitor. Amounts should be confirmed by a
+   backend; on a static page guests simply choose their amount on Flutterwave.
+
+Until either is configured, the button stays politely disabled and the card
+tells guests that mobile money works everywhere in Ghana and is instant.
+
 ## 📤 Publishing
 
 The site deploys automatically from the `main` branch to GitHub Pages.
