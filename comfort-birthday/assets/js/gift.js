@@ -184,31 +184,32 @@
     }
   }
 
-  /* -------------------------------------- mobile sticky contribute bar */
-  function mobileBar() {
-    if (document.querySelector(".mobile-gift-bar")) return;
-    const bar = document.createElement("a");
-    bar.className = "mobile-gift-bar";
-    bar.href = "#gift";
-    bar.innerHTML =
-      '<span class="mgb-icon" aria-hidden="true">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 9.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5Z"/><path d="M3 6.5h18v3H3zM12 20V6.5"/></svg>' +
-      "</span><span class='mgb-text'>Contribute a gift for Comfort</span>" +
-      '<span class="mgb-arrow" aria-hidden="true">→</span>';
-    document.body.appendChild(bar);
-
+  /* ---------------------------------------- floating Contribute tab */
+  function giftTab() {
+    const fab = $("#gift-fab");
+    if (!fab) return;
     const gift = $("#gift");
-    const show = () => {
-      const pastHero = window.scrollY > window.innerHeight * 0.6;
-      const inGift = gift ? gift.getBoundingClientRect().top < window.innerHeight * 0.85 &&
-                            gift.getBoundingClientRect().bottom > 0 : false;
-      bar.classList.toggle("is-visible", pastHero && !inGift);
+
+    const sync = () => {
+      // Keep the tab visible at every scroll position (it is position:fixed).
+      // Only step aside while the gift section itself fills the screen,
+      // so it never covers the very card it points to.
+      const inGift = gift
+        ? (() => {
+            const r = gift.getBoundingClientRect();
+            return r.top < window.innerHeight * 0.55 && r.bottom > window.innerHeight * 0.45;
+          })()
+        : false;
+      fab.classList.toggle("is-hidden", inGift);
+      fab.classList.toggle("is-active", inGift);
     };
-    show();
-    window.addEventListener("scroll", show, { passive: true });
+
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("resize", sync);
   }
 
-  /* --------------------------------------------------------------- boot */
+  /* --------------------------------------------------------------- boot */  /* --------------------------------------------------------------- boot */
   function init() {
     document.querySelectorAll("[data-copy]").forEach((b) => {
       b.addEventListener("click", () => copyNumber(b));
@@ -229,7 +230,7 @@
     wireFlutterwave();
     amounts();
     share();
-    mobileBar();
+    giftTab();
 
     const dlg = $("#thanks-dialog");
     if (dlg) {

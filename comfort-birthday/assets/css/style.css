@@ -359,47 +359,6 @@ h3 {
 .nav-links a:hover::after,
 .nav-links a:focus-visible::after { transform: scaleX(1); }
 
-/* the Contribute tab — always visible, top right */
-.nav-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-left: clamp(0.8rem, 2vw, 1.6rem);
-  padding: 0.68rem 1.15rem;
-  border-radius: 999px;
-  background: linear-gradient(140deg, #b08a3e, #8c6a24 55%, #a37f33);
-  color: #fffaef;
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  flex: none;
-  box-shadow:
-    0 10px 22px -12px rgba(140, 106, 36, 0.85),
-    inset 0 1px 0 rgba(255, 246, 224, 0.35);
-  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease), filter 0.35s;
-}
-
-.nav-cta svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
-.nav-cta:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow:
-    0 16px 28px -12px rgba(140, 106, 36, 0.9),
-    inset 0 1px 0 rgba(255, 246, 224, 0.4);
-}
-
-.nav-cta:active { transform: translateY(0) scale(0.985); }
-
-.nav-cta:focus-visible,
 .brand:focus-visible,
 .nav-links a:focus-visible {
   outline: 2px solid var(--gold-deep);
@@ -414,7 +373,6 @@ h3 {
 @media (max-width: 640px) {
   .brand-word { font-size: 1rem; max-width: 34vw; }
   .nav-links { display: none; }
-  .nav-cta { margin-left: auto; padding: 0.62rem 0.95rem; font-size: 0.62rem; letter-spacing: 0.12em; }
 }
 
 /* ---------- hero --------------------------------------------------------- */
@@ -1521,48 +1479,106 @@ section {
 
 
 
-/* ---------- mobile sticky contribute bar -------------------------------- */
+/* ---------- floating Contribute tab ------------------------------------ */
 
-.mobile-gift-bar {
+.gift-fab {
   position: fixed;
-  left: 50%;
-  bottom: 1rem;
-  z-index: 48;
-  display: none;
+  right: clamp(0.9rem, 2vw, 1.5rem);
+  bottom: clamp(0.9rem, 2vw, 1.4rem);
+  z-index: 55;
+  display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.8rem 1.1rem;
-  border-radius: 999px;
-  background: linear-gradient(140deg, #b08a3e, #8c6a24 55%, #a37f33);
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem 0.6rem 0.6rem;
+  border-radius: 14px;
+  background: linear-gradient(150deg, #c39a4a, #a07c31 55%, #8c6a24);
   color: #fffaef;
   text-decoration: none;
   font-family: var(--font-sans);
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  box-shadow: 0 18px 38px -16px rgba(10, 47, 51, 0.7), inset 0 1px 0 rgba(255, 246, 224, 0.35);
-  transform: translate(-50%, 130%);
+  box-shadow:
+    0 12px 26px -10px rgba(10, 47, 51, 0.55),
+    0 2px 0 rgba(90, 66, 18, 0.5),
+    inset 0 1px 0 rgba(255, 246, 224, 0.4);
+  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease), filter 0.3s;
+}
+
+.gift-fab::after {
+  /* soft pulse ring to make it noticeable without shouting */
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 16px;
+  border: 1px solid rgba(216, 188, 126, 0.7);
   opacity: 0;
-  transition: transform 0.5s var(--ease), opacity 0.5s var(--ease);
+  animation: fab-pulse 4.5s var(--ease) 2s infinite;
+  pointer-events: none;
 }
 
-.mobile-gift-bar.is-visible {
-  transform: translate(-50%, 0);
-  opacity: 1;
+@keyframes fab-pulse {
+  0%, 72%, 100% { opacity: 0; transform: scale(1); }
+  78% { opacity: 0.9; transform: scale(1.03); }
+  92% { opacity: 0; transform: scale(1.14); }
 }
 
-.mobile-gift-bar .mgb-icon { display: grid; place-items: center; }
-.mobile-gift-bar svg { width: 17px; height: 17px; }
-.mobile-gift-bar .mgb-arrow { font-size: 0.9rem; }
+.gift-fab:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 18px 34px -10px rgba(10, 47, 51, 0.6),
+    0 2px 0 rgba(90, 66, 18, 0.5),
+    inset 0 1px 0 rgba(255, 246, 224, 0.45);
+}
 
-@media (max-width: 900px) {
-  .mobile-gift-bar { display: inline-flex; }
+.gift-fab:active { transform: translateY(0) scale(0.98); }
+
+.gift-fab:focus-visible {
+  outline: 2px solid var(--gold-deep);
+  outline-offset: 3px;
+}
+
+.gift-fab-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 47, 51, 0.22);
+  flex: none;
+}
+
+.gift-fab-icon svg { width: 15px; height: 15px; color: #fff6e0; }
+
+.gift-fab-text { padding-right: 0.15rem; }
+.gift-fab-arrow { display: inline-grid; place-items: center; margin-left: 0.1rem; }
+.gift-fab-arrow svg { width: 12px; height: 12px; opacity: 0.8; }
+
+.gift-fab.is-hidden {
+  transform: translateY(140%) scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gift-fab.is-active {
+  background: linear-gradient(150deg, #124e54, #0a2f33);
+  box-shadow: 0 12px 26px -12px rgba(10, 47, 51, 0.7), inset 0 1px 0 rgba(255, 246, 224, 0.25);
+}
+
+.gift-fab.is-active .gift-fab-arrow svg { transform: rotate(180deg); }
+
+@media (max-width: 420px) {
+  .gift-fab {
+    font-size: 0.6rem;
+    padding: 0.55rem 0.75rem 0.55rem 0.55rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-gift-bar { transition: none; }
+  .gift-fab::after { animation: none; }
 }
 
 /* ---------- gift / contributions ---------------------------------------- */
