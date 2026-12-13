@@ -17,6 +17,8 @@ comfort-birthday/
     ├── img/                ← hero watercolour, og share card, favicon
     └── media/              ← her photos & videos go here  ← ← ←
         ├── 01-beach*.jpg   ← the beach photo (portrait, gallery thumb + full-size)
+        ├── 02-family-mirror*.jpg  ← mirror selfie with her brother
+        ├── 03-sisters*.jpg        ← with her younger sister
         └── manifest.json   ← list of what to show in the gallery
 ```
 
