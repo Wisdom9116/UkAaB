@@ -79,9 +79,9 @@ spells it only one way.
 ## 🧭 Top navigation
 
 - **Brand** (left): Comfort · Gɔmpɔ — returns to the top
-- **Contribute** tab (top-right, always visible): jumps to the gift section
-- On phones the links collapse, the Contribute pill stays, and a **sticky
-  "Contribute a gift for Comfort" bar** appears once you scroll past the hero.
+- **Contribute tab**: a small gold tab **fixed to the bottom-right corner**, visible at
+  every scroll position on every device. It steps aside only while the gift section
+  itself fills the screen (so it never covers the card it points to), then returns.
 
 ## 💛 Gifts & contributions
 
