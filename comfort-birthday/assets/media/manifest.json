@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "src": "01-beach-grid.jpg",
+      "alt": "Comfort Yevu barefoot in the waves, arms open, laughing on a palm-lined beach",
+      "caption": "Barefoot in the waves",
+      "full": "01-beach.jpg"
+    }
+  ],
+  "_readme": "Every entry appears in the gallery. src/poster/full are relative to assets/media/. full = optional larger file for the click-to-enlarge view. caption = label, alt = screen-reader text."
+}
