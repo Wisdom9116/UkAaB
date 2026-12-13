@@ -76,6 +76,13 @@ Swap them for the real people once everyone has sent their messages. Note: one n
 spells the pet name "Ngɔmɔ" (a common variant) — change it to `Gɔmpɔ` if the family
 spells it only one way.
 
+## 🧭 Top navigation
+
+- **Brand** (left): Comfort · Gɔmpɔ — returns to the top
+- **Contribute** tab (top-right, always visible): jumps to the gift section
+- On phones the links collapse, the Contribute pill stays, and a **sticky
+  "Contribute a gift for Comfort" bar** appears once you scroll past the hero.
+
 ## 💛 Gifts & contributions
 
 The **Gift** section (`#gift`) shows her Mobile Money number **0553 588 151**
@@ -103,6 +110,27 @@ Flutterwave needs a merchant account — the keys can't be invented here. Two op
 
 Until either is configured, the button stays politely disabled and the card
 tells guests that mobile money works everywhere in Ghana and is instant.
+
+### Also in the gift section
+
+| Feature | What it does |
+| --- | --- |
+| Quick amounts | GH₵ 50 / 100 / 200 / 500 / Other chips; the chosen amount is echoed back |
+| WhatsApp | "Tell her on WhatsApp" opens a pre-written birthday thank-you to her number |
+| Share | Share the page on WhatsApp, or via the phone's native share sheet |
+| QR code | A framed QR (`assets/img/page-qr.png`) to print or let guests scan — regenerated with `python3 -c` + `qrcode`, points at the live URL |
+
+## ✍️ Guestbook (wishes from visitors)
+
+Under the wish wall, guests can sign her card: name + wish. Each wish is saved
+**on that guest's own device** (`localStorage`) and sent to Comfort with one tap
+via WhatsApp. There is no server on a static site, so nothing is silently
+collected — guests choose to send. Wishes you sign appear in the list with a
+"Send again" link.
+
+If you'd rather have a *shared* wall where every wish appears for everyone, that
+needs a hosted backend (e.g. Supabase, which is connected to this workspace) —
+say the word and it can be wired in.
 
 ## 📤 Publishing
 
