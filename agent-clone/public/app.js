@@ -13,6 +13,7 @@
     menuBtn: $('menuBtn'),
     scrim: $('scrim'),
     chatList: $('chatList'),
+    clearAllBtn: $('clearAllBtn'),
     newChatBtn: $('newChatBtn'),
     settingsBtn: $('settingsBtn'),
     keyState: $('keyState'),
@@ -233,6 +234,7 @@
 
   function renderSidebar() {
     el.chatList.innerHTML = '';
+    if (el.clearAllBtn) el.clearAllBtn.disabled = state.conversations.length === 0;
     const chats = [...state.conversations].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (!chats.length) {
       const note = document.createElement('p');
@@ -640,6 +642,45 @@
     else el.dialog.removeAttribute('open');
   }
 
+  /* ---------------- clear all ---------------- */
+
+  let clearArmed = false;
+  let clearTimer = null;
+
+  function disarmClear() {
+    clearArmed = false;
+    clearTimeout(clearTimer);
+    if (el.clearAllBtn) {
+      el.clearAllBtn.textContent = 'Clear all';
+      el.clearAllBtn.classList.remove('armed');
+    }
+  }
+
+  function clearAllChats() {
+    if (!state.conversations.length) {
+      toast('No chats to clear');
+      return;
+    }
+    if (!clearArmed) {
+      clearArmed = true;
+      el.clearAllBtn.textContent = 'Tap again';
+      el.clearAllBtn.classList.add('armed');
+      clearTimer = setTimeout(disarmClear, 4000);
+      return;
+    }
+
+    disarmClear();
+    if (state.streaming) stopStreaming();
+    state.conversations = [];
+    state.activeId = null;
+    saveState();
+    renderSidebar();
+    renderMessages();
+    closeSidebar();
+    toast('All chats cleared');
+    el.input.focus();
+  }
+
   /* ---------------- mobile sidebar ---------------- */
 
   function openSidebar() {
@@ -690,6 +731,8 @@
     });
 
     el.newChatBtn.addEventListener('click', newChat);
+    el.clearAllBtn.addEventListener('click', clearAllChats);
+    el.clearAllBtn.addEventListener('blur', () => { if (clearArmed) disarmClear(); });
     el.settingsBtn.addEventListener('click', () => openSettings());
     el.menuBtn.addEventListener('click', openSidebar);
     el.sidebarClose.addEventListener('click', closeSidebar);
