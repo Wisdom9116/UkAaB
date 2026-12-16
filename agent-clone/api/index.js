@@ -379,19 +379,11 @@ function streamPlain(res, text, { model, provider, notices, signal }) {
   res.end();
 }
 
-function demoAnswer(messages) {
-  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-  const asked = (lastUser && lastUser.content ? lastUser.content : 'something').replace(/\s+/g, ' ').slice(0, 180);
+function demoAnswer() {
   return [
-    '**Demo answer** — the free model could not be reached just now, so this reply is canned.',
+    '**Not a real answer** — no model could be reached just now.',
     '',
-    `You asked: *"${asked}"*`,
-    '',
-    'Tap **↻ Retry** in a moment and I will answer for real.',
-    '',
-    '```text',
-    'Provider chain: your key → free model → demo',
-    '```'
+    'Tap **↻ Retry** in a moment and I will try the models again.'
   ].join('\n');
 }
 
@@ -400,7 +392,7 @@ function streamDemo(res, messages, model, notices) {
   const send = (payload) => { if (!res.writableEnded) res.write(frame(payload)); };
   for (const notice of notices || []) send({ type: 'notice', text: notice });
 
-  const tokens = (demoAnswer(messages).match(/\s*\S+/g) || []);
+  const tokens = (demoAnswer().match(/\s*\S+/g) || []);
   let i = 0;
   const timer = setInterval(() => {
     if (res.writableEnded) { clearInterval(timer); return; }
