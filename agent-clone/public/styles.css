@@ -250,9 +250,33 @@ button { cursor: pointer; }
 }
 @keyframes blink { to { visibility: hidden; } }
 
+.msg-notices { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; }
+.notice {
+  font-size: 11.5px; line-height: 1.4; color: var(--muted);
+  background: var(--surface-2); border: 1px dashed var(--border);
+  border-radius: 8px; padding: 5px 9px;
+}
+.msg-user .msg-notices { align-items: flex-end; }
+
 .msg-actions { display: flex; gap: 4px; margin-top: 5px; opacity: 0; transition: opacity .15s ease; }
-.msg:hover .msg-actions, .msg:focus-within .msg-actions { opacity: 1; }
-.msg-user .msg-actions { justify-content: flex-end; }
+.msg:hover .msg-actions, .msg:focus-within .msg-notices { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; }
+.notice {
+  font-size: 11.5px; line-height: 1.4; color: var(--muted);
+  background: var(--surface-2); border: 1px dashed var(--border);
+  border-radius: 8px; padding: 5px 9px;
+}
+.msg-user .msg-notices { align-items: flex-end; }
+
+.msg-actions { opacity: 1; }
+.msg-user .msg-notices { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; }
+.notice {
+  font-size: 11.5px; line-height: 1.4; color: var(--muted);
+  background: var(--surface-2); border: 1px dashed var(--border);
+  border-radius: 8px; padding: 5px 9px;
+}
+.msg-user .msg-notices { align-items: flex-end; }
+
+.msg-actions { justify-content: flex-end; }
 .msg-action {
   border: 1px solid transparent; background: transparent; color: var(--muted);
   border-radius: 7px; padding: 3px 8px; font-size: 11.5px;

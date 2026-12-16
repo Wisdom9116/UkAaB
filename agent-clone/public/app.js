@@ -275,6 +275,13 @@
     }
   }
 
+  function noticeHtml(msg) {
+    if (!msg.notices || !msg.notices.length) return '';
+    return `<div class="msg-notices">${msg.notices
+      .map((n) => `<div class="notice">${escapeHtml(n)}</div>`)
+      .join('')}</div>`;
+  }
+
   function bubbleHtml(msg) {
     if (msg.role === 'user') return escapeHtml(msg.content).replace(/\n/g, '<br>');
     return markdown(msg.content);
@@ -296,7 +303,7 @@
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
     bubble.dataset.bubble = '1';
-    if (msg.content) bubble.innerHTML = bubbleHtml(msg);
+    if (msg.content) bubble.innerHTML = noticeHtml(msg) + bubbleHtml(msg);
     else if (msg.role === 'assistant' && !msg.error) bubble.innerHTML = '<span class="cursor"></span>';
     wrap.appendChild(bubble);
 
@@ -364,17 +371,30 @@
     }
 
     el.chatTitle.textContent = conv && conv.messages.length ? conv.title : 'New chat';
-    el.modelBadge.textContent = (state.settings.model || state.server.model || 'chat').replace(/^gpt-/, 'gpt-');
+    const usingFree = !state.server.configured && !state.settings.key && state.server.freeModel;
+    el.modelBadge.textContent = usingFree
+      ? `free · ${state.server.freeModel}`
+      : (state.settings.model || state.server.model || 'chat');
     updateEmptyNote();
     scrollToBottom(true);
   }
 
   function updateEmptyNote() {
-    const needsKey = !state.server.configured && !state.settings.key;
-    el.emptyNote.hidden = !needsKey;
-    if (needsKey) {
-      el.emptyNote.innerHTML = 'No OpenAI API key yet. <button type="button" data-action="settings">Add one in Settings</button>';
+    const hasKey = state.server.configured || Boolean(state.settings.key);
+    const free = Boolean(state.server.freeModel);
+
+    if (!hasKey && free) {
+      el.emptyNote.hidden = false;
+      el.emptyNote.innerHTML = `Free model (${escapeHtml(state.server.freeModel)}) — nothing to set up. <button type="button" data-action="settings">Use my own key instead</button>`;
+      return;
     }
+    if (!hasKey && !free) {
+      el.emptyNote.hidden = false;
+      el.emptyNote.innerHTML = 'No model configured yet. <button type="button" data-action="settings">Add a key in Settings</button>';
+      return;
+    }
+    el.emptyNote.hidden = true;
+    el.emptyNote.innerHTML = '';
   }
 
   function scrollToBottom(force) {
@@ -388,6 +408,9 @@
       el.keyState.classList.add('ok');
     } else if (state.settings.key) {
       el.keyState.textContent = 'Your key (local)';
+      el.keyState.classList.add('ok');
+    } else if (state.server.freeModel) {
+      el.keyState.textContent = 'Free model — no key';
       el.keyState.classList.add('ok');
     } else {
       el.keyState.textContent = 'No API key';
@@ -413,7 +436,8 @@
     requestAnimationFrame(() => {
       state.paintQueued = false;
       if (!state.streamBubble || !state.streamMsg) return;
-      state.streamBubble.innerHTML = `${markdown(state.streamMsg.content)}<span class="cursor"></span>`;
+      const notices = noticeHtml(state.streamMsg);
+      state.streamBubble.innerHTML = `${notices}${markdown(state.streamMsg.content)}<span class="cursor"></span>`;
       scrollToBottom(false);
     });
   }
@@ -495,6 +519,10 @@
             try { event = JSON.parse(line.slice(5).trim()); } catch { continue; }
             if (event.type === 'delta' && typeof event.text === 'string') {
               assistantMsg.content += event.text;
+              paintStream();
+            } else if (event.type === 'notice' && typeof event.text === 'string') {
+              assistantMsg.notices = assistantMsg.notices || [];
+              assistantMsg.notices.push(event.text);
               paintStream();
             } else if (event.type === 'error') {
               assistantMsg.error = true;
@@ -591,7 +619,9 @@
     el.modelInput.value = state.settings.model || state.server.model || '';
     el.keyHint.textContent = state.server.configured
       ? 'A server key is already configured. Pasting one here overrides it for your requests only.'
-      : "Used only for your messages, stored in this browser's localStorage.";
+      : state.server.freeModel
+        ? `Optional — leave blank to keep using the free ${state.server.freeModel} model. Your own key goes here.`
+        : "Used only for your messages, stored in this browser's localStorage.";
     if (statusText) {
       el.settingsStatus.hidden = false;
       el.settingsStatus.textContent = statusText;
@@ -742,6 +772,7 @@
         const data = await res.json();
         state.server = Object.assign({}, state.server, {
           configured: Boolean(data.configured),
+          freeModel: typeof data.freeModel === 'string' && data.freeModel ? data.freeModel : null,
           model: typeof data.model === 'string' && data.model ? data.model : state.server.model,
           maxMessageChars: Number(data.maxMessageChars) || state.server.maxMessageChars,
           maxMessages: Number(data.maxMessages) || state.server.maxMessages

@@ -56,8 +56,30 @@ Never commit `.env` — the server reads `OPENAI_API_KEY` from the environment.
 | `OPENAI_MODEL` | `gpt-4o-mini` | Default chat-completions model ID. |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Point at a proxy/compatible endpoint. |
 | `RATE_LIMIT_MAX` | `40` | Requests per IP per 5 minutes. |
-| `DEMO_MODE` | off | `1` = stream a canned answer when no key is present, so the UI works before setup. A supplied key still goes to OpenAI. |
+| `DEMO_MODE` | off | `1` = stream a canned answer when no provider can answer. |
+| `KEYLESS_FALLBACK` | on | `0` disables the free, no-key provider chain. |
+| `KEYLESS_ENDPOINT` | `https://text.pollinations.ai/openai` | Primary free endpoint (OpenAI-compatible). Empty string disables it. |
+| `KEYLESS_BACKUP_ENDPOINT` | `https://ai.hackclub.com/chat/completions` | Second free endpoint. Empty string disables it. |
+| `KEYLESS_TEXT_ENDPOINT` | `https://text.pollinations.ai` | Plain-text GET fallback, used when both POST endpoints fail. |
+| `KEYLESS_MODEL` | `openai` | Model ID sent to the free endpoints. |
+| `KEYLESS_ALT_MODEL` | `mistral` | Second model tried on the primary free endpoint (some models are gated). |
 | `PORT` / `HOST` | `3000` / `0.0.0.0` | Local server binding. |
+
+## Which model answers?
+
+The app never dead-ends. Each request walks a provider chain and tells the UI who
+answered via a small notice above the reply:
+
+1. **Your key** — a key pasted in Settings, or `OPENAI_API_KEY` on the server.
+   Retries transient 429s; a quota/`bad_key` failure falls through instead of failing.
+2. **Free model** — keyless public endpoints (`KEYLESS_ENDPOINT`, then
+   `KEYLESS_BACKUP_ENDPOINT`, then the plain-text `KEYLESS_TEXT_ENDPOINT`),
+   each with its own timeout.
+3. **Demo** — a canned stream, so the interface is still usable during an outage.
+
+Because of this, an out-of-credit OpenAI key no longer breaks the app: you get the
+answer from the free model plus a note saying so. Adding credit later silently
+switches back to OpenAI.
 
 ## API
 

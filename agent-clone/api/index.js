@@ -2,21 +2,19 @@
 
 // Clone — API routes. Exported as an Express app so both server.js (local)
 // and @vercel/node (deployed) can serve it.
+//
+// Provider chain, in order:
+//   1. OpenAI          — if a key is supplied (browser) or configured (server)
+//   2. Free keyless    — a public OpenAI-compatible endpoint, no key needed
+//   3. Demo            — canned stream, so the UI is never a dead end
+// The first two are attempted in order; failures fall through, and the client is
+// told through a `notice` event which provider actually answered.
 const express = require('express');
-
-const DEFAULT_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-const OPENAI_BASE = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
 
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 8000;
 const MAX_TOTAL_CHARS = 24000;
 const MAX_BODY_BYTES = 256 * 1024;
-const RATE_MAX = Number(process.env.RATE_LIMIT_MAX || 40);
-// DEMO_MODE serves a canned stream when no key is available, so the app is
-// usable (and previewable) before OPENAI_API_KEY is set. Any supplied key
-// takes priority and goes to the real provider.
-const DEMO_MODE = process.env.DEMO_MODE === '1';
-const RATE_WINDOW_MS = 5 * 60 * 1000;
 
 const SYSTEM_PROMPT = [
   'You are Clone, a capable, friendly AI assistant running as a web app.',
@@ -28,6 +26,38 @@ const SYSTEM_PROMPT = [
   'If asked which model powers you, say you are Clone, an AI assistant running on a hosted language model — do not guess or name a vendor or version.'
 ].join(' ');
 
+// Read per request so tests (and operators) can flip env without a restart.
+function envOr(name, fallback) {
+  const value = process.env[name];
+  return value === undefined ? fallback : value; // '' deliberately disables an endpoint
+}
+
+function config() {
+  return {
+    defaultModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+    openaiEndpoint: `${(process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '')}/chat/completions`,
+    freeEnabled: process.env.KEYLESS_FALLBACK !== '0',
+    freeEndpoint: envOr('KEYLESS_ENDPOINT', 'https://text.pollinations.ai/openai'),
+    freeModel: process.env.KEYLESS_MODEL || 'openai',
+    freeAltModel: envOr('KEYLESS_ALT_MODEL', 'mistral'),
+    freeBackupEndpoint: envOr('KEYLESS_BACKUP_ENDPOINT', 'https://ai.hackclub.com/chat/completions'),
+    freeTextEndpoint: envOr('KEYLESS_TEXT_ENDPOINT', 'https://text.pollinations.ai'),
+    freeReferrer: process.env.KEYLESS_REFERRER || 'agent-clone',
+    demo: process.env.DEMO_MODE === '1',
+    rateMax: Number(process.env.RATE_LIMIT_MAX || 40)
+  };
+}
+
+function appendReferrer(endpoint, referrer) {
+  try {
+    const url = new URL(endpoint);
+    if (referrer) url.searchParams.set('referrer', referrer);
+    return url.toString();
+  } catch {
+    return endpoint;
+  }
+}
+
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: MAX_BODY_BYTES }));
@@ -35,6 +65,7 @@ app.use(express.json({ limit: MAX_BODY_BYTES }));
 // ---- helpers -------------------------------------------------------------
 
 const rateBuckets = new Map();
+const RATE_WINDOW_MS = 5 * 60 * 1000;
 
 function clientIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
@@ -42,7 +73,7 @@ function clientIp(req) {
   return req.ip || 'unknown';
 }
 
-function rateLimited(req) {
+function rateLimited(req, max) {
   const now = Date.now();
   const ip = clientIp(req);
   const bucket = rateBuckets.get(ip);
@@ -51,8 +82,8 @@ function rateLimited(req) {
     return false;
   }
   bucket.count += 1;
-  if (rateBuckets.size > 5000) rateBuckets.clear(); // cheap memory guard
-  return bucket.count > RATE_MAX;
+  if (rateBuckets.size > 5000) rateBuckets.clear();
+  return bucket.count > max;
 }
 
 function resolveKey(req) {
@@ -65,10 +96,10 @@ function resolveKey(req) {
   return envKey || null;
 }
 
-function sanitizeModel(value) {
-  if (typeof value !== 'string') return DEFAULT_MODEL;
+function sanitizeModel(value, fallback) {
+  if (typeof value !== 'string') return fallback;
   const model = value.trim();
-  if (!/^[A-Za-z0-9._:-]{2,64}$/.test(model)) return DEFAULT_MODEL;
+  if (!/^[A-Za-z0-9._:-]{2,64}$/.test(model)) return fallback;
   return model;
 }
 
@@ -110,9 +141,7 @@ function buildMessages(raw) {
   if (clean[clean.length - 1].role !== 'user') {
     return { error: 'The last message must come from the user.', code: 'bad_messages' };
   }
-  return {
-    messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...clean]
-  };
+  return { messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...clean] };
 }
 
 function parseUpstreamError(bodyText) {
@@ -136,21 +165,18 @@ function upstreamErrorMessage(status, bodyText, retryAfterHeader) {
     return {
       status: 401,
       retryable: false,
-      body: {
-        error: `OpenAI rejected this API key${message ? `: ${message}` : '.'} Open the key page, make sure it is active and copied in full, then update it in Settings.`,
-        code: 'bad_key'
-      }
+      code: 'bad_key',
+      body: { error: `The API key was rejected${message ? `: ${message}` : '.'}`, code: 'bad_key' }
     };
   }
 
-  if (status === 429 && /insufficient_quota|exceeded your current quota|billing|no credit/.test(haystack)) {
+  if (status === 429 && /insufficient_quota|exceeded your current quota|no credits|billing/.test(haystack)) {
     return {
       status: 429,
       retryable: false,
+      code: 'insufficient_quota',
       body: {
-        error: 'This OpenAI key is out of quota — the account behind it has no credits left. ' +
-          'Add credit or a payment method at https://platform.openai.com/account/billing, then tap Retry. ' +
-          (message ? `OpenAI said: ${message}` : ''),
+        error: `That API key has no credit left${message ? `: ${message}` : '.'} Add billing at https://platform.openai.com/account/billing, or clear the key in Settings to keep using the free model.`,
         code: 'insufficient_quota'
       }
     };
@@ -158,15 +184,12 @@ function upstreamErrorMessage(status, bodyText, retryAfterHeader) {
 
   if (status === 429) {
     const wait = Number(retryAfterHeader);
-    const hint = Number.isFinite(wait) && wait > 0 ? ` Retry in about ${Math.ceil(wait)}s.` : ' Wait a few seconds, then tap Retry.';
+    const hint = Number.isFinite(wait) && wait > 0 ? ` Retry in about ${Math.ceil(wait)}s.` : ' Try again in a moment.';
     return {
       status: 429,
       retryable: true,
-      body: {
-        error: `OpenAI is rate limiting this key right now — nothing is wrong with the app.${hint}` +
-          (message ? ` (${message})` : ''),
-        code: 'openai_rate_limited'
-      }
+      code: 'openai_rate_limited',
+      body: { error: `The model provider is rate limiting right now.${hint}${message ? ` (${message})` : ''}`, code: 'openai_rate_limited' }
     };
   }
 
@@ -174,16 +197,15 @@ function upstreamErrorMessage(status, bodyText, retryAfterHeader) {
     return {
       status: 502,
       retryable: false,
-      body: {
-        error: `That model ID does not exist or is not enabled for this key${message ? ` (${message})` : ''}. Pick a different model in Settings.`,
-        code: 'model_not_found'
-      }
+      code: 'model_not_found',
+      body: { error: `That model ID does not exist or is not enabled${message ? ` (${message})` : ''}. Pick another model in Settings.`, code: 'model_not_found' }
     };
   }
 
   return {
     status: 502,
     retryable: status >= 500,
+    code: 'upstream_error',
     body: {
       error: `The model provider returned an error (HTTP ${status})${message ? `: ${message}` : '.'}`,
       code: 'upstream_error'
@@ -191,146 +213,78 @@ function upstreamErrorMessage(status, bodyText, retryAfterHeader) {
   };
 }
 
-function demoAnswer(messages) {
-  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-  const asked = (lastUser && lastUser.content ? lastUser.content : 'something').replace(/\s+/g, ' ').slice(0, 180);
-  return [
-    '**Demo mode** is on, so this answer is canned — but the whole app is real: streaming, saving, Markdown, all of it.',
-    '',
-    `You asked: *"${asked}"*`,
-    '',
-    'To get genuine answers, do one of these:',
-    '- Add `OPENAI_API_KEY` to the server environment (or `.env`) and restart',
-    '- Paste your own key in **Settings** — it stays in your browser',
-    '',
-    '```bash',
-    'OPENAI_API_KEY=sk-... npm start',
-    '```',
-    '',
-    'Once a key is present I will answer with the model you pick.'
-  ].join('\n');
+// One completion request, with retries for transient rate limits when asked.
+function withTimeout(signal, ms) {
+  if (!ms) return signal;
+  const timeout = AbortSignal.timeout(ms);
+  if (!signal) return timeout;
+  return AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal;
 }
 
-function streamDemo(res, messages, model) {
-  const answer = demoAnswer(messages);
-  const tokens = answer.match(/\s+\S+|\S+/g) || [];
+async function attemptCompletion({ endpoint, apiKey, model, messages, signal, attempts, timeoutMs }) {
+  const payload = { messages, stream: true, temperature: 0.7 };
+  if (model) payload.model = model;
+  const body = JSON.stringify(payload);
+  let last = { ok: false, status: 502, bodyText: '', retryAfter: null };
 
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-cache, no-transform',
-    Connection: 'keep-alive',
-    'X-Accel-Buffering': 'no'
-  });
-  if (typeof res.flushHeaders === 'function') res.flushHeaders();
-
-  let i = 0;
-  const timer = setInterval(() => {
-    if (res.writableEnded) {
-      clearInterval(timer);
-      return;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    let response;
+    try {
+      const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' };
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      response = await fetch(endpoint, { method: 'POST', headers, body, signal: withTimeout(signal, timeoutMs || 60000) });
+    } catch (err) {
+      if (signal && signal.aborted) return { ok: false, aborted: true, status: 499, bodyText: '', retryAfter: null };
+      last = { ok: false, status: 504, bodyText: 'The model provider did not respond in time.', retryAfter: null };
+      if (attempt >= attempts) return last;
+      await sleep(400 * attempt, signal);
+      continue;
     }
-    if (i >= tokens.length) {
-      clearInterval(timer);
-      res.write(`data: ${JSON.stringify({ type: 'done', model, demo: true })}\n\n`);
-      res.end();
-      return;
-    }
-    res.write(`data: ${JSON.stringify({ type: 'delta', text: tokens[i] })}\n\n`);
-    i += 1;
-  }, 18);
 
-  res.on('close', () => clearInterval(timer));
+    if (response.ok) return { ok: true, response };
+
+    const bodyText = await response.text().catch(() => '');
+    const retryAfter = response.headers.get('retry-after');
+    last = { ok: false, status: response.status, bodyText, retryAfter };
+
+    const mapped = upstreamErrorMessage(response.status, bodyText, retryAfter);
+    const worthRetrying = response.status === 429 && mapped.retryable;
+    if (!worthRetrying || attempt >= attempts) return last;
+
+    const wait = Number(retryAfter);
+    const delay = Number.isFinite(wait) && wait > 0 ? Math.min(wait * 1000, 4000) : Math.min(600 * attempt, 2000);
+    if (signal && signal.aborted) return { ok: false, aborted: true, status: 499, bodyText, retryAfter };
+    await sleep(delay, signal);
+  }
+  return last;
 }
 
-// ---- routes --------------------------------------------------------------
-
-app.get('/api/health', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  res.json({
-    ok: true,
-    model: DEFAULT_MODEL,
-    configured: Boolean((process.env.OPENAI_API_KEY || '').trim()),
-    demo: DEMO_MODE,
-    maxMessageChars: MAX_MESSAGE_CHARS,
-    maxMessages: MAX_MESSAGES
-  });
-});
-
-app.post('/api/chat', async (req, res) => {
-  if (rateLimited(req)) {
-    return res.status(429).json({ error: 'Too many requests. Take a breath and try again in a few minutes.', code: 'rate_limited' });
-  }
-
-  const { messages, error, code } = buildMessages(req.body && req.body.messages);
-  if (error) return res.status(400).json({ error, code });
-
-  const model = sanitizeModel(req.body && req.body.model);
-  const apiKey = resolveKey(req);
-  if (!apiKey) {
-    if (DEMO_MODE) return streamDemo(res, messages, model);
-    return res.status(401).json({
-      error: 'No API key configured. Add OPENAI_API_KEY on the server, or paste a key in Settings.',
-      code: 'no_key'
-    });
-  }
-
-  const controller = new AbortController();
-  // Abort the upstream request only if the client goes away mid-stream.
-  // (req 'close' fires as soon as the request body is read — too early here.)
-  res.on('close', () => {
-    if (!res.writableEnded) controller.abort();
-  });
-
-  const requestBody = JSON.stringify({ model, messages, stream: true, temperature: 0.7 });
-  const MAX_ATTEMPTS = 3;
-  let upstream;
-  let upstreamBody = '';
-
+// Last-resort free path: some endpoints answer plain text over GET.
+async function attemptPlainText({ endpoint, prompt, signal, timeoutMs }) {
   try {
-    for (let attempt = 1; ; attempt += 1) {
-      upstream = await fetch(`${OPENAI_BASE}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`
-        },
-        body: requestBody,
-        signal: controller.signal
-      });
-
-      if (upstream.ok || attempt >= MAX_ATTEMPTS) break;
-
-      // Read the error once, so we can tell "out of quota" (final) from a
-      // transient rate limit (worth one more try) before streaming starts.
-      upstreamBody = await upstream.text().catch(() => '');
-      const info = upstreamErrorMessage(upstream.status, upstreamBody, upstream.headers.get('retry-after'));
-      if (upstream.status !== 429 || !info.retryable) break;
-
-      const retryAfter = Number(upstream.headers.get('retry-after'));
-      const delay = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 4000)
-        : Math.min(600 * attempt, 2000);
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      if (controller.signal.aborted) break;
-    }
-  } catch (err) {
-    if (controller.signal.aborted) {
-      if (!res.headersSent) res.status(499).end();
-      return;
-    }
-    return res.status(502).json({ error: 'Could not reach the model provider. Check your network and try again.', code: 'upstream_unreachable' });
+    const url = `${endpoint.replace(/\/+$/, '')}/${encodeURIComponent(prompt.slice(0, 1500))}`;
+    const response = await fetch(url, {
+      headers: { Accept: 'text/plain' },
+      signal: withTimeout(signal, timeoutMs || 25000)
+    });
+    if (!response.ok) return { ok: false, status: response.status, bodyText: await response.text().catch(() => '') };
+    const text = (await response.text()).trim();
+    if (!text || /^</.test(text)) return { ok: false, status: 502, bodyText: 'Empty response.' };
+    return { ok: true, text };
+  } catch {
+    if (signal && signal.aborted) return { ok: false, aborted: true, status: 499 };
+    return { ok: false, status: 504, bodyText: 'No response.' };
   }
+}
 
-  if (!upstream.ok) {
-    if (!upstreamBody) upstreamBody = await upstream.text().catch(() => '');
-    const mapped = upstreamErrorMessage(upstream.status, upstreamBody, upstream.headers.get('retry-after'));
-    if (controller.signal.aborted) {
-      if (!res.headersSent) res.status(499).end();
-      return;
-    }
-    return res.status(mapped.status).json(mapped.body);
-  }
+function sleep(ms, signal) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    if (signal) signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+}
 
+function writeStreamHead(res) {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
@@ -338,19 +292,44 @@ app.post('/api/chat', async (req, res) => {
     'X-Accel-Buffering': 'no'
   });
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
+}
 
-  const send = (payload) => {
-    if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
-  };
+function frame(payload) {
+  return `data: ${JSON.stringify(payload)}\n\n`;
+}
+
+// Streams an OpenAI-compatible response (SSE or plain JSON) to the client.
+async function streamUpstream(res, upstream, { model, provider, notices, signal }) {
+  writeStreamHead(res);
+  const send = (payload) => { if (!res.writableEnded) res.write(frame(payload)); };
+  for (const notice of notices || []) send({ type: 'notice', text: notice });
+
+  const contentType = String(upstream.headers.get('content-type') || '');
+  let full = '';
+
+  if (!/event-stream/.test(contentType)) {
+    // Some endpoints ignore stream:true and answer with a single JSON body.
+    const raw = await upstream.text().catch(() => '');
+    let text = raw;
+    try {
+      const parsed = JSON.parse(raw);
+      text = (parsed.choices && parsed.choices[0] && parsed.choices[0].message && parsed.choices[0].message.content) || '';
+    } catch { /* plain text body */ }
+    if (text) {
+      full = text;
+      send({ type: 'delta', text });
+    }
+    send({ type: 'done', model, provider });
+    return res.end();
+  }
 
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  let full = '';
-  let done = false;
+  let finished = false;
 
   try {
-    while (!done) {
+    while (!finished) {
       const chunk = await reader.read();
       if (chunk.done) break;
       buffer += decoder.decode(chunk.value, { stream: true });
@@ -362,18 +341,10 @@ app.post('/api/chat', async (req, res) => {
         if (!line || line.startsWith(':') || !line.startsWith('data:')) continue;
 
         const data = line.slice(5).trim();
-        if (data === '[DONE]') {
-          done = true;
-          break;
-        }
+        if (data === '[DONE]') { finished = true; break; }
 
         let parsed;
-        try {
-          parsed = JSON.parse(data);
-        } catch {
-          continue;
-        }
-
+        try { parsed = JSON.parse(data); } catch { continue; }
         const delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta;
         const text = delta && typeof delta.content === 'string' ? delta.content : '';
         if (text) {
@@ -382,24 +353,225 @@ app.post('/api/chat', async (req, res) => {
         }
       }
     }
-  } catch (err) {
-    if (!controller.signal.aborted) {
-      send({ type: 'error', error: 'The stream broke off mid-answer. Try again.', code: 'stream_interrupted' });
+  } catch {
+    if (!(signal && signal.aborted)) {
+      send({ type: 'error', error: 'The stream broke off mid-answer. Tap Retry.', code: 'stream_interrupted' });
     }
-  } finally {
-    if (!full && !controller.signal.aborted) {
-      send({ type: 'error', error: 'The model returned an empty answer. Try rephrasing.', code: 'empty_answer' });
-    }
-    send({ type: 'done', model });
-    if (!res.writableEnded) res.end();
   }
+
+  if (!full && !(signal && signal.aborted)) {
+    send({ type: 'error', error: 'The model returned an empty answer. Tap Retry or rephrase.', code: 'empty_answer' });
+  }
+  send({ type: 'done', model, provider });
+  if (!res.writableEnded) res.end();
+}
+
+function streamPlain(res, text, { model, provider, notices, signal }) {
+  writeStreamHead(res);
+  const send = (payload) => { if (!res.writableEnded) res.write(frame(payload)); };
+  for (const notice of notices || []) send({ type: 'notice', text: notice });
+  if (signal && signal.aborted) return res.end();
+
+  // Chunk it so the UI still feels live.
+  const chunks = text.match(/[\s\S]{1,60}/g) || [text];
+  for (const chunk of chunks) send({ type: 'delta', text: chunk });
+  send({ type: 'done', model, provider });
+  res.end();
+}
+
+function demoAnswer(messages) {
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+  const asked = (lastUser && lastUser.content ? lastUser.content : 'something').replace(/\s+/g, ' ').slice(0, 180);
+  return [
+    '**Demo answer** — the free model could not be reached just now, so this reply is canned.',
+    '',
+    `You asked: *"${asked}"*`,
+    '',
+    'Tap **↻ Retry** in a moment and I will answer for real.',
+    '',
+    '```text',
+    'Provider chain: your key → free model → demo',
+    '```'
+  ].join('\n');
+}
+
+function streamDemo(res, messages, model, notices) {
+  writeStreamHead(res);
+  const send = (payload) => { if (!res.writableEnded) res.write(frame(payload)); };
+  for (const notice of notices || []) send({ type: 'notice', text: notice });
+
+  const tokens = (demoAnswer(messages).match(/\s*\S+/g) || []);
+  let i = 0;
+  const timer = setInterval(() => {
+    if (res.writableEnded) { clearInterval(timer); return; }
+    if (i >= tokens.length) {
+      clearInterval(timer);
+      send({ type: 'done', model, provider: 'demo' });
+      res.end();
+      return;
+    }
+    send({ type: 'delta', text: tokens[i] });
+    i += 1;
+  }, 18);
+  res.on('close', () => clearInterval(timer));
+}
+
+// ---- routes --------------------------------------------------------------
+
+app.get('/api/health', (req, res) => {
+  const cfg = config();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    ok: true,
+    model: cfg.defaultModel,
+    configured: Boolean((process.env.OPENAI_API_KEY || '').trim()),
+    freeModel: cfg.freeEnabled ? cfg.freeModel : null,
+    freeProviders: cfg.freeEnabled ? [cfg.freeEndpoint, cfg.freeBackupEndpoint, cfg.freeTextEndpoint].filter(Boolean).length : 0,
+    demo: cfg.demo,
+    maxMessageChars: MAX_MESSAGE_CHARS,
+    maxMessages: MAX_MESSAGES
+  });
+});
+
+app.post('/api/chat', async (req, res) => {
+  const cfg = config();
+  if (rateLimited(req, cfg.rateMax)) {
+    return res.status(429).json({ error: 'Too many requests. Take a breath and try again in a few minutes.', code: 'rate_limited' });
+  }
+
+  const { messages, error, code } = buildMessages(req.body && req.body.messages);
+  if (error) return res.status(400).json({ error, code });
+
+  const model = sanitizeModel(req.body && req.body.model, cfg.defaultModel);
+  const apiKey = resolveKey(req);
+  const askedModel = req.body && typeof req.body.model === 'string' && req.body.model.trim() ? model : cfg.defaultModel;
+
+  const chain = [];
+  if (apiKey) {
+    chain.push({ name: 'openai', kind: 'completion', label: 'OpenAI', endpoint: cfg.openaiEndpoint, apiKey, model: askedModel, attempts: 3, timeoutMs: 60000 });
+  }
+  if (cfg.freeEnabled) {
+    if (cfg.freeEndpoint) {
+      chain.push({
+        name: 'free', kind: 'completion', label: 'free model',
+        endpoint: appendReferrer(cfg.freeEndpoint, cfg.freeReferrer),
+        apiKey: null, model: cfg.freeModel, attempts: 1, timeoutMs: 12000
+      });
+    }
+    if (cfg.freeEndpoint && cfg.freeAltModel && cfg.freeAltModel !== cfg.freeModel) {
+      chain.push({
+        name: 'free-alt', kind: 'completion', label: 'free model',
+        endpoint: appendReferrer(cfg.freeEndpoint, cfg.freeReferrer),
+        apiKey: null, model: cfg.freeAltModel, attempts: 1, timeoutMs: 10000
+      });
+    }
+    if (cfg.freeBackupEndpoint) {
+      chain.push({
+        name: 'free-backup', kind: 'completion', label: 'backup free model',
+        endpoint: cfg.freeBackupEndpoint, apiKey: null, model: null, attempts: 1, timeoutMs: 10000
+      });
+    }
+    if (cfg.freeTextEndpoint) {
+      chain.push({ name: 'free-text', kind: 'text', label: 'free model', endpoint: cfg.freeTextEndpoint, timeoutMs: 8000 });
+    }
+  }
+  if (cfg.demo) chain.push({ name: 'demo', kind: 'demo', label: 'demo' });
+
+  if (!chain.length) {
+    return res.status(401).json({
+      error: 'No API key configured. Add OPENAI_API_KEY on the server, paste a key in Settings, or enable the free model.',
+      code: 'no_key'
+    });
+  }
+
+  const controller = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+
+  const notices = [];
+  const failures = [];
+  const deadline = Date.now() + Number(process.env.FREE_CHAIN_BUDGET_MS || 22000);
+
+  for (const provider of chain) {
+    const isFree = provider.kind === 'text' || (provider.kind === 'completion' && provider.name !== 'openai');
+    if (isFree && Date.now() > deadline) {
+      failures.push({ label: provider.label, status: 504, code: 'upstream_timeout', message: 'The free model was too slow to respond.' });
+      continue;
+    }
+    if (provider.kind === 'demo') {
+      if (!notices.length) notices.push('No model is reachable right now — showing a canned demo answer.');
+      return streamDemo(res, messages, model, notices);
+    }
+
+    if (provider.kind === 'text') {
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+      const result = await attemptPlainText({
+        endpoint: provider.endpoint,
+        prompt: lastUser ? lastUser.content : 'Hello',
+        signal: controller.signal,
+        timeoutMs: provider.timeoutMs
+      });
+      if (result.aborted) {
+        if (!res.headersSent) res.status(499).end();
+        return;
+      }
+      if (result.ok) {
+        return streamPlain(res, result.text, { model, provider: provider.name, notices, signal: controller.signal });
+      }
+      failures.push({ label: provider.label, status: result.status || 502, code: 'upstream_error', message: 'The free model did not answer.' });
+      continue;
+    }
+
+    const result = await attemptCompletion({
+      endpoint: provider.endpoint,
+      apiKey: provider.apiKey,
+      model: provider.model,
+      messages,
+      signal: controller.signal,
+      attempts: provider.attempts,
+      timeoutMs: provider.timeoutMs
+    });
+
+    if (result.aborted) {
+      if (!res.headersSent) res.status(499).end();
+      return;
+    }
+
+    if (result.ok) {
+      return streamUpstream(res, result.response, {
+        model: provider.model || cfg.freeModel,
+        provider: provider.name,
+        notices: controller.signal.aborted ? [] : notices,
+        signal: controller.signal
+      });
+    }
+
+    const mapped = upstreamErrorMessage(result.status, result.bodyText, result.retryAfter);
+    failures.push({ label: provider.label, status: mapped.status, code: mapped.code, message: mapped.body.error });
+
+    if (provider.name === 'openai' && (cfg.freeEnabled || cfg.demo)) {
+      const reason = mapped.code === 'insufficient_quota'
+        ? 'Your OpenAI key has no credit'
+        : mapped.code === 'bad_key'
+          ? 'Your OpenAI key was rejected'
+          : 'OpenAI did not respond properly';
+      notices.push(`${reason} — answered with the free model instead.`);
+    }
+  }
+
+  const primary = failures[0];
+  if (!primary) {
+    return res.status(502).json({ error: 'No model provider could answer. Tap Retry.', code: 'no_provider' });
+  }
+  const message = failures.length > 1
+    ? failures.map((f) => `${f.label}: ${f.message}`).join(' ')
+    : primary.message;
+  return res.status(primary.status).json({ error: message, code: primary.code });
 });
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API endpoint not found.', code: 'not_found' });
 });
 
-// JSON parse / body-size failures land here.
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   if (res.headersSent) return res.end();
   const status = err && err.status === 413 ? 413 : 400;

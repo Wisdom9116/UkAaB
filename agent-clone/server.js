@@ -49,8 +49,8 @@ app.listen(PORT, HOST, () => {
   if (!process.env.OPENAI_API_KEY) {
     console.log(
       process.env.DEMO_MODE === '1'
-        ? 'No OPENAI_API_KEY set — DEMO_MODE is on, so answers are canned until a key is added.'
-        : 'No OPENAI_API_KEY set — the UI will ask for a key, or add one to .env'
+        ? 'No OPENAI_API_KEY set — using the free model chain (demo only as a fallback).'
+        : 'No OPENAI_API_KEY set — using the free model chain, or add a key to .env'
     );
   }
 });
