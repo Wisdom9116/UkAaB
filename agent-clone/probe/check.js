@@ -98,3 +98,5 @@ async function runC(c, index) {
   console.log('PROBE fatal', oneLine(err && err.message));
   process.exit(0);
 });
+
+// probe trigger 2026-12-16T23:28:51Z
