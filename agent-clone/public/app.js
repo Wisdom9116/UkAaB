@@ -5,6 +5,13 @@
   const STORE_KEY = 'clone.v1';
   const MAX_TITLE = 48;
   const THEMES = ['auto', 'light', 'dark'];
+  const PROVIDERS = {
+    groq: { label: 'Groq', model: 'llama-3.3-70b-versatile', hint: 'Key: console.groq.com/keys (free, no card)' },
+    cerebras: { label: 'Cerebras', model: 'llama3.1-8b', hint: 'Key: cloud.cerebras.ai (free, no card)' },
+    openrouter: { label: 'OpenRouter', model: 'meta-llama/llama-3.3-70b-instruct:free', hint: 'Key: openrouter.ai/keys — use a model ending in :free' },
+    mistral: { label: 'Mistral', model: 'mistral-small-latest', hint: 'Key: console.mistral.ai (free tier)' },
+    custom: { label: 'Custom', model: '', hint: 'Any OpenAI-compatible /chat/completions URL. Host must be allowlisted.' }
+  };
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -31,6 +38,11 @@
     settingsForm: $('settingsForm'),
     keyInput: $('keyInput'),
     geminiInput: $('geminiInput'),
+    providerSelect: $('providerSelect'),
+    providerKey: $('providerKey'),
+    providerModel: $('providerModel'),
+    providerUrl: $('providerUrl'),
+    providerHint: $('providerHint'),
     modelInput: $('modelInput'),
     keyHint: $('keyHint'),
     settingsStatus: $('settingsStatus'),
@@ -44,7 +56,7 @@
   const state = {
     conversations: [],
     activeId: null,
-    settings: { model: '', key: '', geminiKey: '', theme: 'auto' },
+    settings: { model: '', key: '', geminiKey: '', provider: { id: '', key: '', model: '', url: '' }, theme: 'auto' },
     server: { configured: false, model: 'gpt-4o-mini', maxMessageChars: 8000, maxMessages: 40 },
     streaming: false,
     abort: null,
@@ -181,6 +193,14 @@
           model: typeof raw.settings.model === 'string' ? raw.settings.model : '',
           key: typeof raw.settings.key === 'string' ? raw.settings.key : '',
           geminiKey: typeof raw.settings.geminiKey === 'string' ? raw.settings.geminiKey : '',
+          provider: raw.settings.provider && typeof raw.settings.provider === 'object'
+            ? {
+                id: typeof raw.settings.provider.id === 'string' ? raw.settings.provider.id : '',
+                key: typeof raw.settings.provider.key === 'string' ? raw.settings.provider.key : '',
+                model: typeof raw.settings.provider.model === 'string' ? raw.settings.provider.model : '',
+                url: typeof raw.settings.provider.url === 'string' ? raw.settings.provider.url : ''
+              }
+            : { id: '', key: '', model: '', url: '' },
           theme: THEMES.includes(raw.settings.theme) ? raw.settings.theme : 'auto'
         };
       }
@@ -360,6 +380,20 @@
     return article;
   }
 
+  function updateBadge() {
+    const provider = state.settings.provider || {};
+    if (provider.id && provider.key) {
+      el.modelBadge.textContent = provider.model || PROVIDERS[provider.id].model || provider.id;
+    } else if (state.settings.geminiKey || state.server.geminiConfigured) {
+      const custom = state.settings.model && !/^gpt|^o[0-9]/i.test(state.settings.model) ? state.settings.model : null;
+      el.modelBadge.textContent = custom || state.server.geminiModel || 'gemini';
+    } else if (!state.server.configured && !state.settings.key && state.server.freeModel) {
+      el.modelBadge.textContent = `free · ${state.server.freeModel}`;
+    } else {
+      el.modelBadge.textContent = state.settings.model || state.server.model || 'chat';
+    }
+  }
+
   function renderMessages() {
     const conv = getActive();
     const msgs = conv ? conv.messages : [];
@@ -375,14 +409,7 @@
     }
 
     el.chatTitle.textContent = conv && conv.messages.length ? conv.title : 'New chat';
-    if (state.settings.geminiKey || state.server.geminiConfigured) {
-      const custom = state.settings.model && !/^gpt|^o[0-9]/i.test(state.settings.model) ? state.settings.model : null;
-      el.modelBadge.textContent = custom || state.server.geminiModel || 'gemini';
-    } else if (!state.server.configured && !state.settings.key && state.server.freeModel) {
-      el.modelBadge.textContent = `free · ${state.server.freeModel}`;
-    } else {
-      el.modelBadge.textContent = state.settings.model || state.server.model || 'chat';
-    }
+    updateBadge();
     updateEmptyNote();
     scrollToBottom(true);
   }
@@ -420,6 +447,9 @@
     if (state.server.configured) {
       el.keyState.textContent = 'Server key active';
       el.keyState.classList.add('ok');
+    } else if (state.settings.provider && state.settings.provider.id && state.settings.provider.key) {
+      el.keyState.textContent = `${PROVIDERS[state.settings.provider.id].label} connected`;
+      el.keyState.classList.add('ok');
     } else if (state.settings.geminiKey || state.server.geminiConfigured) {
       el.keyState.textContent = 'Gemini connected';
       el.keyState.classList.add('ok');
@@ -434,7 +464,7 @@
       el.keyState.classList.remove('ok');
     }
     updateEmptyNote();
-    if (!state.settings.model) el.modelBadge.textContent = state.server.model || 'chat';
+    updateBadge();
   }
 
   /* ---------------- streaming ---------------- */
@@ -491,6 +521,13 @@
       const headers = { 'Content-Type': 'application/json' };
       if (state.settings.key) headers['x-openai-key'] = state.settings.key;
       if (state.settings.geminiKey) headers['x-gemini-key'] = state.settings.geminiKey;
+      const provider = state.settings.provider || {};
+      if (provider.id && provider.key) {
+        headers['x-provider'] = provider.id;
+        headers['x-provider-key'] = provider.key;
+        if (provider.model) headers['x-provider-model'] = provider.model;
+        if (provider.id === 'custom' && provider.url) headers['x-provider-url'] = provider.url;
+      }
       res = await fetch('/api/chat', {
         method: 'POST',
         headers,
@@ -639,9 +676,27 @@
     }
   }
 
+  function syncProviderFields() {
+    const meta = PROVIDERS[state.settings.provider.id] || null;
+    if (el.providerUrl) el.providerUrl.hidden = state.settings.provider.id !== 'custom';
+    if (el.providerHint) {
+      el.providerHint.textContent = meta
+        ? meta.hint
+        : 'Pick a provider and paste its key — none of these need a card.';
+    }
+    if (el.providerModel) el.providerModel.placeholder = meta && meta.model ? `Model ID — default ${meta.model}` : 'Model ID (optional)';
+  }
+
   function openSettings(statusText) {
     el.keyInput.value = state.settings.key || '';
     if (el.geminiInput) el.geminiInput.value = state.settings.geminiKey || '';
+    if (el.providerSelect) {
+      el.providerSelect.value = state.settings.provider.id || '';
+      el.providerKey.value = state.settings.provider.key || '';
+      el.providerModel.value = state.settings.provider.model || '';
+      el.providerUrl.value = state.settings.provider.url || '';
+      syncProviderFields();
+    }
     el.modelInput.value = state.settings.model || state.server.model || '';
     el.keyHint.textContent = state.server.configured
       ? 'A server key is already configured. Pasting one here overrides it for your requests only.'
@@ -769,6 +824,18 @@
       toast(`Theme: ${next}`);
     });
 
+    if (el.providerSelect) {
+      el.providerSelect.addEventListener('change', () => {
+        state.settings.provider = {
+          id: el.providerSelect.value,
+          key: el.providerKey.value.trim(),
+          model: el.providerModel.value.trim(),
+          url: el.providerUrl.value.trim()
+        };
+        syncProviderFields();
+      });
+    }
+
     el.themeSeg.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-theme-choice]');
       if (!btn) return;
@@ -780,6 +847,28 @@
       e.preventDefault();
       state.settings.key = el.keyInput.value.trim();
       state.settings.geminiKey = el.geminiInput ? el.geminiInput.value.trim() : '';
+      if (el.providerSelect) {
+        state.settings.provider = {
+          id: el.providerSelect.value || '',
+          key: el.providerKey.value.trim(),
+          model: el.providerModel.value.trim(),
+          url: el.providerUrl.value.trim()
+        };
+        if (state.settings.provider.id === 'custom' && state.settings.provider.key) {
+          if (!/^https:\/\//.test(state.settings.provider.url)) {
+            el.settingsStatus.hidden = false;
+            el.settingsStatus.textContent = 'A custom provider needs an https:// chat/completions URL.';
+            el.settingsStatus.classList.add('bad');
+            return;
+          }
+        }
+        if (state.settings.provider.id && !state.settings.provider.key) {
+          el.settingsStatus.hidden = false;
+          el.settingsStatus.textContent = 'Paste the API key for the provider you picked, or set it to None.';
+          el.settingsStatus.classList.add('bad');
+          return;
+        }
+      }
       state.settings.model = el.modelInput.value.trim();
       const badOpenAI = state.settings.key && !/^[A-Za-z0-9_\-]{16,}$/.test(state.settings.key);
       const badGemini = state.settings.geminiKey && !/^[A-Za-z0-9_\-]{16,}$/.test(state.settings.geminiKey);
@@ -800,6 +889,14 @@
     el.clearKeyBtn.addEventListener('click', () => {
       state.settings.key = '';
       state.settings.geminiKey = '';
+      state.settings.provider = { id: '', key: '', model: '', url: '' };
+      if (el.providerSelect) {
+        el.providerSelect.value = '';
+        el.providerKey.value = '';
+        el.providerModel.value = '';
+        el.providerUrl.value = '';
+        syncProviderFields();
+      }
       el.keyInput.value = '';
       if (el.geminiInput) el.geminiInput.value = '';
       saveState();

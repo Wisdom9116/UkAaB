@@ -40,6 +40,15 @@ const stubHandler = (req, res) => {
     try { payload = JSON.parse(body || '{}'); } catch { /* ignore */ }
     const isFree = req.url.startsWith('/free/openai');
 
+    if (req.url.startsWith('/custom/chat/completions')) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      for (const piece of ['Custom', ' provider', ' ok.']) {
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
+      }
+      res.write('data: [DONE]\n\n');
+      return res.end();
+    }
+
     if (req.url.startsWith('/gemini/models/')) {
       if (req.url.includes('key=bad-gemini')) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -125,6 +134,7 @@ before(async () => {
   process.env.KEYLESS_ENDPOINT = `http://127.0.0.1:${stubPort}/free/openai`;
   process.env.OPENAI_MODEL = 'test-model';
   process.env.GEMINI_BASE_URL = `http://127.0.0.1:${stubPort}/gemini`;
+  process.env.CUSTOM_PROVIDER_HOSTS = '127.0.0.1';
   delete process.env.KEYLESS_FALLBACK; // opt in per test
   process.env.KEYLESS_BACKUP_ENDPOINT = ''; // opt in per test
   process.env.KEYLESS_ALT_MODEL = '';
@@ -177,6 +187,52 @@ test('a Gemini key streams from Google', async () => {
   const events = sseEvents(await res.text());
   assert.equal(textOf(events), 'Gemini says hi.');
   assert.equal(events[events.length - 1].provider, 'gemini');
+});
+
+test('a custom OpenAI-compatible provider streams', async () => {
+  const stubPort = new URL(process.env.KEYLESS_ENDPOINT).port;
+  const res = await chat(
+    { messages: [{ role: 'user', content: 'Hi' }] },
+    {
+      'x-openai-key': '',
+      'x-provider': 'custom',
+      'x-provider-key': 'custom-test-key-123456',
+      'x-provider-model': 'my-model',
+      'x-provider-url': `http://127.0.0.1:${stubPort}/custom/chat/completions`
+    }
+  );
+  assert.equal(res.status, 200);
+  const events = sseEvents(await res.text());
+  assert.equal(textOf(events), 'Custom provider ok.');
+  assert.equal(events[events.length - 1].provider, 'custom');
+});
+
+test('a custom provider host outside the allowlist is refused', async () => {
+  const res = await chat(
+    { messages: [{ role: 'user', content: 'Hi' }] },
+    {
+      'x-openai-key': '',
+      'x-provider': 'custom',
+      'x-provider-key': 'custom-test-key-123456',
+      'x-provider-url': 'https://evil.example.com/v1/chat/completions'
+    }
+  );
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).code, 'provider_host_blocked');
+});
+
+test('a plain-http remote provider URL is refused', async () => {
+  const res = await chat(
+    { messages: [{ role: 'user', content: 'Hi' }] },
+    {
+      'x-openai-key': '',
+      'x-provider': 'custom',
+      'x-provider-key': 'custom-test-key-123456',
+      'x-provider-url': 'http://169.254.169.254/latest/meta-data/'
+    }
+  );
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).code, 'bad_provider_url');
 });
 
 test('a bad Gemini key is reported as bad_key', async () => {

@@ -60,6 +60,7 @@ Never commit `.env` — the server reads `OPENAI_API_KEY` from the environment.
 | `GEMINI_API_KEY` | — | Google Gemini key (free tier). Used when no OpenAI key is supplied. |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID. |
 | `KEYLESS_FALLBACK` | off | `1` enables the public no-key endpoints (rate-capped, mostly unusable). |
+| `CUSTOM_PROVIDER_HOSTS` | — | Comma-separated extra hosts allowed for the custom endpoint. |
 | `KEYLESS_ENDPOINT` | `https://text.pollinations.ai/openai` | Primary free endpoint (OpenAI-compatible). Empty string disables it. |
 | `KEYLESS_BACKUP_ENDPOINT` | `https://ai.hackclub.com/chat/completions` | Second free endpoint. Empty string disables it. |
 | `KEYLESS_TEXT_ENDPOINT` | `https://text.pollinations.ai` | Plain-text GET fallback, used when both POST endpoints fail. |
@@ -76,11 +77,16 @@ answered via a small notice above the reply:
    Retries transient 429s; a quota/`bad_key` failure falls through instead of failing.
 2. **Gemini** — `x-gemini-key` from Settings, or `GEMINI_API_KEY`. Free tier works
    with no card at <https://aistudio.google.com/apikey>.
-3. **Public no-key endpoints** — off unless `KEYLESS_FALLBACK=1`. Measured in
+3. **Free providers** — Groq, Cerebras, OpenRouter and Mistral are built in
+   (Settings → "Other free provider", key stays in the browser). A *custom*
+   OpenAI-compatible URL is allowed too, but only over https and only for
+   allowlisted hosts (`CUSTOM_PROVIDER_HOSTS` adds more); anything else is
+   refused, so this can't be used as an open proxy.
+4. **Public no-key endpoints** — off unless `KEYLESS_FALLBACK=1`. Measured in
    Dec 2026: pollinations is capped at 1 reply / 45 s per network, DuckDuckGo
    issues no token, Hack Club's endpoint and Cloudflare's playground are gone.
    Do not rely on these.
-4. **Demo** — only with `DEMO_MODE=1`; otherwise the app returns a clear
+5. **Demo** — only with `DEMO_MODE=1`; otherwise the app returns a clear
    "no model connected" error and opens Settings.
 
 So an out-of-credit OpenAI key no longer breaks the app when a Gemini key is set:

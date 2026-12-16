@@ -113,8 +113,24 @@
         <span class="field-hint" id="keyHint">Used only for your messages. Stored in this browser's localStorage.</span>
       </label>
 
+      <div class="field">
+        <span class="field-label">Other free provider <span class="field-tag">optional</span></span>
+        <select id="providerSelect">
+          <option value="">None</option>
+          <option value="groq">Groq — fast, generous free tier</option>
+          <option value="cerebras">Cerebras — free tier</option>
+          <option value="openrouter">OpenRouter — ":free" models</option>
+          <option value="mistral">Mistral — free tier</option>
+          <option value="custom">Custom OpenAI-compatible…</option>
+        </select>
+        <input type="url" id="providerUrl" placeholder="https://api.example.com/v1/chat/completions" hidden autocomplete="off" spellcheck="false" />
+        <input type="password" id="providerKey" placeholder="API key" autocomplete="off" spellcheck="false" />
+        <input type="text" id="providerModel" placeholder="Model ID (optional)" autocomplete="off" spellcheck="false" />
+        <span class="field-hint" id="providerHint">Pick a provider and paste its key — none of these need a card.</span>
+      </div>
+
       <label class="field">
-        <span class="field-label">Model</span>
+        <span class="field-label">Model override</span>
         <input type="text" id="modelInput" placeholder="gpt-4o-mini" autocomplete="off" spellcheck="false" />
         <span class="field-hint">Any chat-completions model ID your key can access.</span>
       </label>

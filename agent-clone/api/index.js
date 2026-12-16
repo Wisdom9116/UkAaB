@@ -98,6 +98,70 @@ function resolveKey(req) {
   return envKey || null;
 }
 
+const PROVIDER_PRESETS = {
+  groq: { label: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
+  cerebras: { label: 'Cerebras', endpoint: 'https://api.cerebras.ai/v1/chat/completions', model: 'llama3.1-8b' },
+  openrouter: { label: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' },
+  mistral: { label: 'Mistral', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' }
+};
+
+const DEFAULT_PROVIDER_HOSTS = [
+  'api.groq.com',
+  'api.cerebras.ai',
+  'openrouter.ai',
+  'api.mistral.ai',
+  'api.deepseek.com',
+  'api.together.xyz',
+  'api.openai.com'
+];
+
+function allowedProviderHosts() {
+  const extra = String(process.env.CUSTOM_PROVIDER_HOSTS || '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  return new Set([...DEFAULT_PROVIDER_HOSTS, ...extra]);
+}
+
+// A user-supplied endpoint must be https and on the allowlist — otherwise this
+// becomes an open proxy into whatever network the function can reach.
+function resolveCustomProvider(req) {
+  const id = String(req.headers['x-provider'] || '').trim().toLowerCase();
+  if (!id) return null;
+
+  const apiKey = String(req.headers['x-provider-key'] || '').trim();
+  if (apiKey.length < 8 || apiKey.length > 250) return null;
+
+  const preset = PROVIDER_PRESETS[id];
+  const endpoint = (preset ? preset.endpoint : String(req.headers['x-provider-url'] || '').trim());
+
+  let parsed;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    return { error: 'That provider URL is not valid.', code: 'bad_provider_url' };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const local = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && local)) {
+    return { error: 'The provider URL must start with https://', code: 'bad_provider_url' };
+  }
+
+  if (!allowedProviderHosts().has(host)) {
+    return { error: `Host "${host}" is not on the allowlist. Add it to CUSTOM_PROVIDER_HOSTS to permit it.`, code: 'provider_host_blocked' };
+  }
+
+  const requestedModel = sanitizeModel(req.headers['x-provider-model'], '');
+  return {
+    id,
+    label: preset ? preset.label : host,
+    endpoint,
+    apiKey,
+    model: requestedModel || (preset ? preset.model : '')
+  };
+}
+
 function resolveGeminiKey(req) {
   const supplied = req.headers['x-gemini-key'];
   if (typeof supplied === 'string') {
@@ -514,6 +578,7 @@ app.get('/api/health', (req, res) => {
     geminiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
     geminiModel: cfg.geminiModel,
     freeModel: cfg.freeEnabled ? cfg.freeModel : null,
+    providers: Object.entries(PROVIDER_PRESETS).map(([id, p]) => ({ id, label: p.label, model: p.model })),
     freeProviders: cfg.freeEnabled ? [cfg.freeEndpoint, cfg.freeBackupEndpoint, cfg.freeTextEndpoint].filter(Boolean).length : 0,
     demo: cfg.demo,
     maxMessageChars: MAX_MESSAGE_CHARS,
@@ -542,6 +607,17 @@ app.post('/api/chat', async (req, res) => {
   }
   if (geminiKey) {
     chain.push({ name: 'gemini', kind: 'gemini', label: 'Gemini', apiKey: geminiKey, model: geminiModel, endpoint: cfg.geminiEndpoint });
+  }
+  const custom = resolveCustomProvider(req);
+  if (custom && custom.error) {
+    return res.status(400).json({ error: custom.error, code: custom.code });
+  }
+  if (custom) {
+    chain.push({
+      name: 'custom', kind: 'completion', label: custom.label,
+      endpoint: custom.endpoint, apiKey: custom.apiKey,
+      model: custom.model || null, attempts: 2, timeoutMs: 45000
+    });
   }
   if (cfg.freeEnabled) {
     if (cfg.freeEndpoint) {
