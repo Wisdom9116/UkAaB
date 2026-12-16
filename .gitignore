@@ -4,4 +4,6 @@ node_modules/
 .DS_Store
 *.log
 google_drive/
-
+.env
+.env.*
+!.env.example

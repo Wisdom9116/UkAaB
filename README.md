@@ -255,3 +255,11 @@ Test on a phone right now:
 - **Amazon / Huawei / Samsung** stores have their own free-ish programmes.
 
 The PWA covers every platform for free, which is why it is the default here.
+
+---
+
+## Other apps in this repository
+
+**`agent-clone/`** — a standalone AI assistant web app (Express + vanilla JS,
+streaming answers, saved chats). See [agent-clone/README.md](agent-clone/README.md)
+to run it locally or deploy it to Vercel.
