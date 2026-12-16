@@ -572,7 +572,7 @@ app.post('/api/chat', async (req, res) => {
 
   if (!chain.length) {
     return res.status(401).json({
-      error: 'No API key configured. Add OPENAI_API_KEY on the server, paste a key in Settings, or enable the free model.',
+      error: 'No model connected. Add a free Google Gemini key (aistudio.google.com/apikey) or an OpenAI key in Settings.',
       code: 'no_key'
     });
   }

@@ -376,7 +376,8 @@
 
     el.chatTitle.textContent = conv && conv.messages.length ? conv.title : 'New chat';
     if (state.settings.geminiKey || state.server.geminiConfigured) {
-      el.modelBadge.textContent = state.settings.model || state.server.geminiModel || 'gemini';
+      const custom = state.settings.model && !/^gpt|^o[0-9]/i.test(state.settings.model) ? state.settings.model : null;
+      el.modelBadge.textContent = custom || state.server.geminiModel || 'gemini';
     } else if (!state.server.configured && !state.settings.key && state.server.freeModel) {
       el.modelBadge.textContent = `free · ${state.server.freeModel}`;
     } else {
