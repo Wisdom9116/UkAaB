@@ -1,0 +1,24 @@
+name: probe-free-model
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: pollinations (OpenAI-compatible)
+        run: |
+          echo "== POST text.pollinations.ai/openai =="
+          code=$(curl -sS -m 60 -o /tmp/p.txt -w '%{http_code}' -X POST 'https://text.pollinations.ai/openai?referrer=agent-clone' -H 'Content-Type: application/json' -d '{"model":"openai","messages":[{"role":"user","content":"Say hi in three words"}],"stream":false}' || echo ERR)
+          echo "HTTP $code"
+          head -c 700 /tmp/p.txt || true
+      - name: hackclub ai
+        run: |
+          echo "== POST ai.hackclub.com/chat/completions =="
+          code=$(curl -sS -m 60 -o /tmp/h.txt -w '%{http_code}' -X POST 'https://ai.hackclub.com/chat/completions' -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Say hi in three words"}]}' || echo ERR)
+          echo "HTTP $code"
+          head -c 700 /tmp/h.txt || true
+      - name: pollinations stream
+        run: |
+          echo "== POST stream:true =="
+          curl -sS -m 45 -N -X POST 'https://text.pollinations.ai/openai?referrer=agent-clone' -H 'Content-Type: application/json' -d '{"model":"openai","messages":[{"role":"user","content":"count to three"}],"stream":true}' | head -c 700 || true
