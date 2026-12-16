@@ -115,22 +115,79 @@ function buildMessages(raw) {
   };
 }
 
-function upstreamErrorMessage(status) {
+function parseUpstreamError(bodyText) {
+  try {
+    const parsed = JSON.parse(bodyText || '{}');
+    const err = (parsed && parsed.error) || {};
+    return {
+      code: String(err.code || err.type || '').toLowerCase(),
+      message: String(err.message || '').trim()
+    };
+  } catch {
+    return { code: '', message: String(bodyText || '').slice(0, 300).trim() };
+  }
+}
+
+function upstreamErrorMessage(status, bodyText, retryAfterHeader) {
+  const { code, message } = parseUpstreamError(bodyText);
+  const haystack = `${code} ${message}`.toLowerCase();
+
   if (status === 401 || status === 403) {
     return {
       status: 401,
-      body: { error: 'OpenAI rejected that API key. Check it in Settings and try again.', code: 'bad_key' }
+      retryable: false,
+      body: {
+        error: `OpenAI rejected this API key${message ? `: ${message}` : '.'} Open the key page, make sure it is active and copied in full, then update it in Settings.`,
+        code: 'bad_key'
+      }
     };
   }
-  if (status === 429) {
+
+  if (status === 429 && /insufficient_quota|exceeded your current quota|billing|no credit/.test(haystack)) {
     return {
       status: 429,
-      body: { error: 'Rate limited by OpenAI (or your account is out of quota). Try again shortly.', code: 'openai_rate_limited' }
+      retryable: false,
+      body: {
+        error: 'This OpenAI key is out of quota — the account behind it has no credits left. ' +
+          'Add credit or a payment method at https://platform.openai.com/account/billing, then tap Retry. ' +
+          (message ? `OpenAI said: ${message}` : ''),
+        code: 'insufficient_quota'
+      }
     };
   }
+
+  if (status === 429) {
+    const wait = Number(retryAfterHeader);
+    const hint = Number.isFinite(wait) && wait > 0 ? ` Retry in about ${Math.ceil(wait)}s.` : ' Wait a few seconds, then tap Retry.';
+    return {
+      status: 429,
+      retryable: true,
+      body: {
+        error: `OpenAI is rate limiting this key right now — nothing is wrong with the app.${hint}` +
+          (message ? ` (${message})` : ''),
+        code: 'openai_rate_limited'
+      }
+    };
+  }
+
+  if (status === 404) {
+    return {
+      status: 502,
+      retryable: false,
+      body: {
+        error: `That model ID does not exist or is not enabled for this key${message ? ` (${message})` : ''}. Pick a different model in Settings.`,
+        code: 'model_not_found'
+      }
+    };
+  }
+
   return {
     status: 502,
-    body: { error: `The model provider returned an error (HTTP ${status}).`, code: 'upstream_error' }
+    retryable: status >= 500,
+    body: {
+      error: `The model provider returned an error (HTTP ${status})${message ? `: ${message}` : '.'}`,
+      code: 'upstream_error'
+    }
   };
 }
 
@@ -224,17 +281,38 @@ app.post('/api/chat', async (req, res) => {
     if (!res.writableEnded) controller.abort();
   });
 
+  const requestBody = JSON.stringify({ model, messages, stream: true, temperature: 0.7 });
+  const MAX_ATTEMPTS = 3;
   let upstream;
+  let upstreamBody = '';
+
   try {
-    upstream = await fetch(`${OPENAI_BASE}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({ model, messages, stream: true, temperature: 0.7 }),
-      signal: controller.signal
-    });
+    for (let attempt = 1; ; attempt += 1) {
+      upstream = await fetch(`${OPENAI_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: requestBody,
+        signal: controller.signal
+      });
+
+      if (upstream.ok || attempt >= MAX_ATTEMPTS) break;
+
+      // Read the error once, so we can tell "out of quota" (final) from a
+      // transient rate limit (worth one more try) before streaming starts.
+      upstreamBody = await upstream.text().catch(() => '');
+      const info = upstreamErrorMessage(upstream.status, upstreamBody, upstream.headers.get('retry-after'));
+      if (upstream.status !== 429 || !info.retryable) break;
+
+      const retryAfter = Number(upstream.headers.get('retry-after'));
+      const delay = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 4000)
+        : Math.min(600 * attempt, 2000);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (controller.signal.aborted) break;
+    }
   } catch (err) {
     if (controller.signal.aborted) {
       if (!res.headersSent) res.status(499).end();
@@ -244,8 +322,8 @@ app.post('/api/chat', async (req, res) => {
   }
 
   if (!upstream.ok) {
-    await upstream.text().catch(() => '');
-    const mapped = upstreamErrorMessage(upstream.status);
+    if (!upstreamBody) upstreamBody = await upstream.text().catch(() => '');
+    const mapped = upstreamErrorMessage(upstream.status, upstreamBody, upstream.headers.get('retry-after'));
     if (controller.signal.aborted) {
       if (!res.headersSent) res.status(499).end();
       return;

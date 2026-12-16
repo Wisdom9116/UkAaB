@@ -12,6 +12,7 @@ delete process.env.RATE_LIMIT_MAX;
 let appServer;
 let appBase;
 let stub;
+let flakyHits = 0;
 let api;
 
 function listen(server) {
@@ -28,6 +29,25 @@ const stubHandler = (req, res) => {
     if (payload.model === 'auth-model') {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       return res.end('{"error":{"message":"invalid api key"}}');
+    }
+    if (payload.model === 'quota-model') {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        error: {
+          message: 'You exceeded your current quota, please check your plan and billing details.',
+          type: 'insufficient_quota',
+          code: 'insufficient_quota'
+        }
+      }));
+    }
+    if (payload.model === 'flaky-model') {
+      flakyHits += 1;
+      if (flakyHits === 1) {
+        res.writeHead(429, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({
+          error: { message: 'Rate limit reached for requests.', type: 'requests', code: 'rate_limit_exceeded' }
+        }));
+      }
     }
     if (payload.model === 'fail-model') {
       res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -157,4 +177,30 @@ test('POST /api/chat rejects messages over the length cap', async () => {
   });
   assert.equal(res.status, 400);
   assert.equal((await res.json()).code, 'message_too_long');
+});
+
+test('a quota-exhausted key reports insufficient_quota, not a vague rate limit', async () => {
+  const res = await fetch(`${appBase}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-openai-key': 'sk-test-1234567890abcdef' },
+    body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], model: 'quota-model' })
+  });
+  assert.equal(res.status, 429);
+  const body = await res.json();
+  assert.equal(body.code, 'insufficient_quota');
+  assert.match(body.error, /quota/i);
+  assert.match(body.error, /billing/i);
+});
+
+test('a transient rate limit is retried and then streams normally', async () => {
+  const res = await fetch(`${appBase}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-openai-key': 'sk-test-1234567890abcdef' },
+    body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], model: 'flaky-model' })
+  });
+  assert.equal(res.status, 200);
+  const events = sseEvents(await res.text());
+  const text = events.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+  assert.equal(text, 'Hello, world!');
+  assert.ok(flakyHits >= 2, 'stub should have been called twice');
 });

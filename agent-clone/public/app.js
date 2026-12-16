@@ -317,7 +317,25 @@
       actions.appendChild(copy);
     }
 
-    if (msg.role === 'assistant' && !msg.error && isLastAssistant) {
+    if (msg.error && isLastAssistant) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'msg-action msg-retry';
+      retry.textContent = '↻ Retry';
+      retry.addEventListener('click', () => regenerate());
+      actions.appendChild(retry);
+
+      if (/quota|billing/i.test(msg.content)) {
+        const billing = document.createElement('button');
+        billing.type = 'button';
+        billing.className = 'msg-action';
+        billing.textContent = 'Billing';
+        billing.addEventListener('click', () => {
+          window.open('https://platform.openai.com/account/billing', '_blank', 'noopener');
+        });
+        actions.appendChild(billing);
+      }
+    } else if (msg.role === 'assistant' && !msg.error && isLastAssistant) {
       const regen = document.createElement('button');
       regen.type = 'button';
       regen.className = 'msg-action';
