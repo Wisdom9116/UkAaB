@@ -2,12 +2,13 @@
   "name": "agent-clone",
   "version": "1.0.0",
   "private": true,
-  "description": "Clone — a standalone streaming AI assistant app (Express + OpenAI), deployable to Vercel.",
+  "description": "Clone \u2014 a standalone streaming AI assistant app (Express + OpenAI), deployable to Vercel.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test test/chat.test.js"
+    "test": "node --test test/chat.test.js",
+    "build": "node --check api/index.js && node --check public/app.js"
   },
   "engines": {
     "node": ">=20.0.0"
