@@ -40,6 +40,15 @@ const stubHandler = (req, res) => {
     try { payload = JSON.parse(body || '{}'); } catch { /* ignore */ }
     const isFree = req.url.startsWith('/free/openai');
 
+    if (req.url.startsWith('/groq/chat/completions')) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      for (const piece of ['Groq', ' answered', ' it.']) {
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
+      }
+      res.write('data: [DONE]\n\n');
+      return res.end();
+    }
+
     if (req.url.startsWith('/custom/chat/completions')) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       for (const piece of ['Custom', ' provider', ' ok.']) {
@@ -135,6 +144,8 @@ before(async () => {
   process.env.OPENAI_MODEL = 'test-model';
   process.env.GEMINI_BASE_URL = `http://127.0.0.1:${stubPort}/gemini`;
   process.env.CUSTOM_PROVIDER_HOSTS = '127.0.0.1';
+  process.env.PROVIDER_ENDPOINT_GROQ = `http://127.0.0.1:${stubPort}/groq/chat/completions`;
+  process.env.PROVIDER_ENDPOINT_OPENROUTER = `http://127.0.0.1:${stubPort}/groq/chat/completions`;
   delete process.env.KEYLESS_FALLBACK; // opt in per test
   process.env.KEYLESS_BACKUP_ENDPOINT = ''; // opt in per test
   process.env.KEYLESS_ALT_MODEL = '';
@@ -400,4 +411,42 @@ test('rejects messages over the length cap', async () => {
   const res = await chat({ messages: [{ role: 'user', content: 'x'.repeat(9000) }] });
   assert.equal(res.status, 400);
   assert.equal((await res.json()).code, 'message_too_long');
+});
+
+test('a Groq key pasted as an OpenAI key is sent to Groq, not OpenAI', async () => {
+  const res = await chat(
+    { messages: [{ role: 'user', content: 'Hi' }] },
+    { 'x-openai-key': 'gsk_testkey1234567890abcdef' }
+  );
+  assert.equal(res.status, 200);
+  const events = sseEvents(await res.text());
+  assert.equal(textOf(events), 'Groq answered it.');
+  assert.equal(events[events.length - 1].provider, 'groq');
+});
+
+test('an OpenRouter key pasted as an OpenAI key is not sent to OpenAI', async () => {
+  const res = await chat(
+    { messages: [{ role: 'user', content: 'Hi' }] },
+    { 'x-openai-key': 'sk-or-v1-abcdef1234567890' }
+  );
+  assert.equal(res.status, 200);
+  const events = sseEvents(await res.text());
+  assert.equal(events[events.length - 1].provider, 'openrouter');
+});
+
+test('a chosen provider outranks a Gemini key left in the browser', async () => {
+  const stubPort = new URL(process.env.KEYLESS_ENDPOINT).port;
+  const res = await chat(
+    { messages: [{ role: 'user', content: 'Hi' }] },
+    {
+      'x-openai-key': '',
+      'x-gemini-key': 'AIza-test-gemini-key-123456',
+      'x-provider': 'custom',
+      'x-provider-key': 'custom-test-key-123456',
+      'x-provider-url': `http://127.0.0.1:${stubPort}/custom/chat/completions`
+    }
+  );
+  assert.equal(res.status, 200);
+  const events = sseEvents(await res.text());
+  assert.equal(events[events.length - 1].provider, 'custom');
 });

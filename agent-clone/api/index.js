@@ -105,6 +105,32 @@ const PROVIDER_PRESETS = {
   mistral: { label: 'Mistral', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' }
 };
 
+// Keys are prefixed by whoever issued them. A gsk_… key can only be a Groq
+// key, so sending it to api.openai.com is a guaranteed 401 — route it instead.
+const KEY_PREFIXES = [
+  { id: 'groq', pattern: /^gsk_[A-Za-z0-9]{8,}/ },
+  { id: 'cerebras', pattern: /^csk-[A-Za-z0-9]{8,}/ },
+  { id: 'openrouter', pattern: /^sk-or-v1-[A-Za-z0-9]{8,}/ }
+];
+
+function providerIdForKey(key) {
+  const value = String(key || '').trim();
+  if (!value) return null;
+  for (const entry of KEY_PREFIXES) {
+    if (entry.pattern.test(value)) return entry.id;
+  }
+  return null;
+}
+
+// Lets a deployment point a preset at a mirror (or a test stub) without
+// changing the allowlist, since these URLs come from env, never from a request.
+function presetEndpoint(id) {
+  const preset = PROVIDER_PRESETS[id];
+  if (!preset) return null;
+  const override = String(process.env[`PROVIDER_ENDPOINT_${id.toUpperCase()}`] || '').trim();
+  return override || preset.endpoint;
+}
+
 const DEFAULT_PROVIDER_HOSTS = [
   'api.groq.com',
   'api.cerebras.ai',
@@ -602,11 +628,17 @@ app.post('/api/chat', async (req, res) => {
   const askedModel = req.body && typeof req.body.model === 'string' && req.body.model.trim() ? model : cfg.defaultModel;
 
   const chain = [];
-  if (apiKey) {
+  const keyedProvider = apiKey ? providerIdForKey(apiKey) : null;
+  if (apiKey && !keyedProvider) {
     chain.push({ name: 'openai', kind: 'completion', label: 'OpenAI', endpoint: cfg.openaiEndpoint, apiKey, model: askedModel, attempts: 3, timeoutMs: 60000 });
   }
-  if (geminiKey) {
-    chain.push({ name: 'gemini', kind: 'gemini', label: 'Gemini', apiKey: geminiKey, model: geminiModel, endpoint: cfg.geminiEndpoint });
+  if (apiKey && keyedProvider) {
+    // The key names its own provider, so use it there instead of failing at OpenAI.
+    chain.push({
+      name: keyedProvider, kind: 'completion', label: PROVIDER_PRESETS[keyedProvider].label,
+      endpoint: presetEndpoint(keyedProvider), apiKey,
+      model: PROVIDER_PRESETS[keyedProvider].model, attempts: 2, timeoutMs: 45000
+    });
   }
   const custom = resolveCustomProvider(req);
   if (custom && custom.error) {
@@ -618,6 +650,11 @@ app.post('/api/chat', async (req, res) => {
       endpoint: custom.endpoint, apiKey: custom.apiKey,
       model: custom.model || null, attempts: 2, timeoutMs: 45000
     });
+  }
+  // An explicitly chosen provider outranks a browser Gemini key left over from
+  // an earlier session — otherwise picking Groq still answers with Gemini.
+  if (geminiKey) {
+    chain.push({ name: 'gemini', kind: 'gemini', label: 'Gemini', apiKey: geminiKey, model: geminiModel, endpoint: cfg.geminiEndpoint });
   }
   if (cfg.freeEnabled) {
     if (cfg.freeEndpoint) {
@@ -741,7 +778,7 @@ app.post('/api/chat', async (req, res) => {
     const mapped = upstreamErrorMessage(result.status, result.bodyText, result.retryAfter);
     failures.push({ label: provider.label, status: mapped.status, code: mapped.code, message: mapped.body.error });
 
-    if (provider.name === 'openai' && (geminiKey || cfg.freeEnabled || cfg.demo)) {
+    if (provider.name === 'openai' && !keyedProvider && (geminiKey || cfg.freeEnabled || cfg.demo)) {
       const reason = mapped.code === 'insufficient_quota'
         ? 'Your OpenAI key has no credit'
         : mapped.code === 'bad_key'

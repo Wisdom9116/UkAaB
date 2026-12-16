@@ -13,6 +13,19 @@
     custom: { label: 'Custom', model: '', hint: 'Any OpenAI-compatible /chat/completions URL. Host must be allowlisted.' }
   };
 
+  // Which provider issued a key, judged by its prefix. Used to move a key into
+  // the box it actually belongs to instead of letting it 401 at the wrong host.
+  function routeForKey(key) {
+    const value = String(key || '').trim();
+    if (!value) return '';
+    if (/^gsk_[A-Za-z0-9]{8,}/.test(value)) return 'groq';
+    if (/^csk-[A-Za-z0-9]{8,}/.test(value)) return 'cerebras';
+    if (/^sk-or-v1-[A-Za-z0-9]{8,}/.test(value)) return 'openrouter';
+    if (/^AIza[0-9A-Za-z_-]{10,}/.test(value)) return 'gemini';
+    if (/^sk-[A-Za-z0-9_-]{16,}$/.test(value)) return 'openai';
+    return '';
+  }
+
   const $ = (id) => document.getElementById(id);
   const el = {
     sidebar: $('sidebar'),
@@ -382,7 +395,9 @@
 
   function updateBadge() {
     const provider = state.settings.provider || {};
-    if (provider.id && provider.key) {
+    if (state.settings.key) {
+      el.modelBadge.textContent = state.settings.model || state.server.model || 'chat';
+    } else if (provider.id && provider.key) {
       el.modelBadge.textContent = provider.model || PROVIDERS[provider.id].model || provider.id;
     } else if (state.settings.geminiKey || state.server.geminiConfigured) {
       const custom = state.settings.model && !/^gpt|^o[0-9]/i.test(state.settings.model) ? state.settings.model : null;
@@ -700,7 +715,7 @@
     el.modelInput.value = state.settings.model || state.server.model || '';
     el.keyHint.textContent = state.server.configured
       ? 'A server key is already configured. Pasting one here overrides it for your requests only.'
-      : 'Used only for your messages, kept in this browser. Gemini is preferred when both are set.';
+      : 'Kept in this browser and used only for your messages. A Groq, Cerebras or OpenRouter key pasted here is moved to the provider it belongs to.';
     if (statusText) {
       el.settingsStatus.hidden = false;
       el.settingsStatus.textContent = statusText;
@@ -845,12 +860,61 @@
 
     el.settingsForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      state.settings.key = el.keyInput.value.trim();
-      state.settings.geminiKey = el.geminiInput ? el.geminiInput.value.trim() : '';
+
+      // Keys are sorted into the right field by their prefix: a gsk_ key can
+      // only ever work at Groq, so filing it under OpenAI just yields a 401.
+      let movedTo = '';
+      const previousKey = state.settings.key || '';
+      const previousProviderKey = (state.settings.provider && state.settings.provider.key) || '';
+      let openaiKey = el.keyInput.value.trim();
+      let provId = el.providerSelect ? el.providerSelect.value || '' : '';
+      let provKey = el.providerSelect ? el.providerKey.value.trim() : '';
+      let geminiKey = el.geminiInput ? el.geminiInput.value.trim() : '';
+
+      const provRoute = routeForKey(provKey);
+      if (provKey && provRoute === 'openai' && !openaiKey) {
+        openaiKey = provKey; provKey = ''; provId = ''; movedTo = 'openai';
+      } else if (provKey && provRoute === 'gemini' && !geminiKey) {
+        geminiKey = provKey; provKey = ''; provId = ''; movedTo = 'gemini';
+      } else if (provKey && provRoute && PROVIDERS[provRoute] && provId !== provRoute) {
+        provId = provRoute; movedTo = provRoute;
+      }
+
+      const openaiRoute = routeForKey(openaiKey);
+      if (openaiKey && openaiRoute && openaiRoute !== 'openai') {
+        if (openaiRoute === 'gemini') {
+          if (!geminiKey) geminiKey = openaiKey;
+        } else {
+          if (!provKey) provKey = openaiKey;
+          provId = openaiRoute;
+        }
+        openaiKey = ''; movedTo = openaiRoute;
+      }
+
+      // Only one credential answers at a time. Whichever key the user just
+      // typed wins; a key left over from an earlier save never outranks it.
+      const openaiChanged = openaiKey && openaiKey !== previousKey;
+      const providerChanged = provKey && provKey !== previousProviderKey;
+      if (openaiChanged && !providerChanged) {
+        provId = ''; provKey = '';
+      } else if (providerChanged || (provId && provKey)) {
+        openaiKey = '';
+      }
+
+      el.keyInput.value = openaiKey;
+      if (el.geminiInput) el.geminiInput.value = geminiKey;
+      if (el.providerSelect) {
+        el.providerSelect.value = provId;
+        el.providerKey.value = provKey;
+        syncProviderFields();
+      }
+
+      state.settings.key = openaiKey;
+      state.settings.geminiKey = geminiKey;
       if (el.providerSelect) {
         state.settings.provider = {
-          id: el.providerSelect.value || '',
-          key: el.providerKey.value.trim(),
+          id: provId,
+          key: provKey,
           model: el.providerModel.value.trim(),
           url: el.providerUrl.value.trim()
         };
@@ -881,7 +945,15 @@
       saveState();
       updateKeyState();
       closeSettings();
-      toast((state.settings.key || state.settings.geminiKey) ? 'Key saved in this browser' : 'Settings saved');
+      if (movedTo === 'gemini') {
+        toast('That is a Gemini key, so it went in the Gemini box');
+      } else if (movedTo === 'openai') {
+        toast('That is an OpenAI key, so it went in the OpenAI box');
+      } else if (movedTo) {
+        toast(`That is a ${PROVIDERS[movedTo].label} key, so I picked ${PROVIDERS[movedTo].label}`);
+      } else {
+        toast((state.settings.key || state.settings.geminiKey) ? 'Key saved in this browser' : 'Settings saved');
+      }
       el.input.focus();
     });
 
