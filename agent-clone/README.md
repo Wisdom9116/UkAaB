@@ -57,7 +57,9 @@ Never commit `.env` — the server reads `OPENAI_API_KEY` from the environment.
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Point at a proxy/compatible endpoint. |
 | `RATE_LIMIT_MAX` | `40` | Requests per IP per 5 minutes. |
 | `DEMO_MODE` | off | `1` = stream a canned answer when no provider can answer. |
-| `KEYLESS_FALLBACK` | on | `0` disables the free, no-key provider chain. |
+| `GEMINI_API_KEY` | — | Google Gemini key (free tier). Used when no OpenAI key is supplied. |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID. |
+| `KEYLESS_FALLBACK` | off | `1` enables the public no-key endpoints (rate-capped, mostly unusable). |
 | `KEYLESS_ENDPOINT` | `https://text.pollinations.ai/openai` | Primary free endpoint (OpenAI-compatible). Empty string disables it. |
 | `KEYLESS_BACKUP_ENDPOINT` | `https://ai.hackclub.com/chat/completions` | Second free endpoint. Empty string disables it. |
 | `KEYLESS_TEXT_ENDPOINT` | `https://text.pollinations.ai` | Plain-text GET fallback, used when both POST endpoints fail. |
@@ -70,16 +72,20 @@ Never commit `.env` — the server reads `OPENAI_API_KEY` from the environment.
 The app never dead-ends. Each request walks a provider chain and tells the UI who
 answered via a small notice above the reply:
 
-1. **Your key** — a key pasted in Settings, or `OPENAI_API_KEY` on the server.
+1. **OpenAI** — a key pasted in Settings, or `OPENAI_API_KEY` on the server.
    Retries transient 429s; a quota/`bad_key` failure falls through instead of failing.
-2. **Free model** — keyless public endpoints (`KEYLESS_ENDPOINT`, then
-   `KEYLESS_BACKUP_ENDPOINT`, then the plain-text `KEYLESS_TEXT_ENDPOINT`),
-   each with its own timeout.
-3. **Demo** — a canned stream, so the interface is still usable during an outage.
+2. **Gemini** — `x-gemini-key` from Settings, or `GEMINI_API_KEY`. Free tier works
+   with no card at <https://aistudio.google.com/apikey>.
+3. **Public no-key endpoints** — off unless `KEYLESS_FALLBACK=1`. Measured in
+   Dec 2026: pollinations is capped at 1 reply / 45 s per network, DuckDuckGo
+   issues no token, Hack Club's endpoint and Cloudflare's playground are gone.
+   Do not rely on these.
+4. **Demo** — only with `DEMO_MODE=1`; otherwise the app returns a clear
+   "no model connected" error and opens Settings.
 
-Because of this, an out-of-credit OpenAI key no longer breaks the app: you get the
-answer from the free model plus a note saying so. Adding credit later silently
-switches back to OpenAI.
+So an out-of-credit OpenAI key no longer breaks the app when a Gemini key is set:
+you get the Gemini answer plus a note saying why. With nothing connected, the app
+says so plainly instead of inventing a reply.
 
 ## API
 

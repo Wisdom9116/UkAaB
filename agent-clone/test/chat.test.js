@@ -40,6 +40,18 @@ const stubHandler = (req, res) => {
     try { payload = JSON.parse(body || '{}'); } catch { /* ignore */ }
     const isFree = req.url.startsWith('/free/openai');
 
+    if (req.url.startsWith('/gemini/models/')) {
+      if (req.url.includes('key=bad-gemini')) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end('{"error":{"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}');
+      }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      for (const piece of ['Gemini', ' says', ' hi.']) {
+        res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: piece }] } }] })}\n\n`);
+      }
+      return res.end();
+    }
+
     if (req.method === 'GET' && req.url.startsWith('/plain/')) {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       return res.end('Plain answer.');
@@ -112,6 +124,8 @@ before(async () => {
   process.env.OPENAI_BASE_URL = `http://127.0.0.1:${stubPort}/v1`;
   process.env.KEYLESS_ENDPOINT = `http://127.0.0.1:${stubPort}/free/openai`;
   process.env.OPENAI_MODEL = 'test-model';
+  process.env.GEMINI_BASE_URL = `http://127.0.0.1:${stubPort}/gemini`;
+  delete process.env.KEYLESS_FALLBACK; // opt in per test
   process.env.KEYLESS_BACKUP_ENDPOINT = ''; // opt in per test
   process.env.KEYLESS_ALT_MODEL = '';
   process.env.KEYLESS_TEXT_ENDPOINT = '';
@@ -134,15 +148,49 @@ test('GET /api/health reports model, key state and the free fallback', async () 
   assert.equal(body.ok, true);
   assert.equal(body.model, 'test-model');
   assert.equal(body.configured, false);
-  assert.equal(body.freeModel, 'openai');
+  assert.equal(body.geminiConfigured, false);
+  assert.equal(body.freeModel, null);
 });
 
-test('without any key the free model answers', async () => {
+test('without any key and no free chain, the API asks for a key', async () => {
   const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '' });
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).code, 'no_key');
+});
+
+test('with the free chain enabled, a keyless request is answered', async () => {
+  process.env.KEYLESS_FALLBACK = '1';
+  try {
+    const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '' });
+    assert.equal(res.status, 200);
+    const events = sseEvents(await res.text());
+    assert.equal(textOf(events), 'Free answer.');
+    assert.equal(events[events.length - 1].provider, 'free');
+  } finally {
+    delete process.env.KEYLESS_FALLBACK;
+  }
+});
+
+test('a Gemini key streams from Google', async () => {
+  const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '', 'x-gemini-key': 'AIza-test-1234567890' });
   assert.equal(res.status, 200);
   const events = sseEvents(await res.text());
-  assert.equal(textOf(events), 'Free answer.');
-  assert.equal(events[events.length - 1].provider, 'free');
+  assert.equal(textOf(events), 'Gemini says hi.');
+  assert.equal(events[events.length - 1].provider, 'gemini');
+});
+
+test('a bad Gemini key is reported as bad_key', async () => {
+  const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '', 'x-gemini-key': 'bad-gemini-key-123456' });
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).code, 'bad_key');
+});
+
+test('a dead OpenAI key falls through to Gemini with a notice', async () => {
+  const res = await chat({ messages: [{ role: 'user', content: 'Hi' }], model: 'quota-model' }, { 'x-gemini-key': 'AIza-test-1234567890' });
+  assert.equal(res.status, 200);
+  const events = sseEvents(await res.text());
+  assert.match(events.filter((e) => e.type === 'notice').map((e) => e.text).join(' '), /no credit/i);
+  assert.equal(textOf(events), 'Gemini says hi.');
 });
 
 test('with KEYLESS_FALLBACK=0 and no key the API asks for one', async () => {
@@ -165,37 +213,48 @@ test('a key streams straight from OpenAI', async () => {
   assert.equal(events.filter((e) => e.type === 'notice').length, 0);
 });
 
-test('a key with no credit falls through to the free model with a notice', async () => {
+test('a key with no credit reports the quota problem when nothing else is connected', async () => {
   const res = await chat({ messages: [{ role: 'user', content: 'Hi' }], model: 'quota-model' });
-  assert.equal(res.status, 200);
-  const events = sseEvents(await res.text());
-  const notices = events.filter((e) => e.type === 'notice').map((e) => e.text).join(' ');
-  assert.match(notices, /no credit/i);
-  assert.equal(textOf(events), 'Free answer.');
+  assert.equal(res.status, 429);
+  const body = await res.json();
+  assert.equal(body.code, 'insufficient_quota');
+  assert.match(body.error, /billing/i);
 });
 
-test('a rejected key falls through to the free model', async () => {
-  const res = await chat({ messages: [{ role: 'user', content: 'Hi' }], model: 'auth-model' });
-  assert.equal(res.status, 200);
-  const events = sseEvents(await res.text());
-  assert.match(events.filter((e) => e.type === 'notice').map((e) => e.text).join(' '), /rejected/i);
-  assert.equal(textOf(events), 'Free answer.');
+test('a rejected key falls through to the free chain when it is on', async () => {
+  process.env.KEYLESS_FALLBACK = '1';
+  try {
+    const res = await chat({ messages: [{ role: 'user', content: 'Hi' }], model: 'auth-model' });
+    assert.equal(res.status, 200);
+    const events = sseEvents(await res.text());
+    assert.match(events.filter((e) => e.type === 'notice').map((e) => e.text).join(' '), /rejected/i);
+    assert.equal(textOf(events), 'Free answer.');
+  } finally {
+    delete process.env.KEYLESS_FALLBACK;
+  }
 });
 
-test('an OpenAI 500 falls through to the free model', async () => {
-  const res = await chat({ messages: [{ role: 'user', content: 'Hi' }], model: 'fail-model' });
-  assert.equal(res.status, 200);
-  assert.equal(textOf(sseEvents(await res.text())), 'Free answer.');
+test('an OpenAI 500 falls through to the free chain when it is on', async () => {
+  process.env.KEYLESS_FALLBACK = '1';
+  try {
+    const res = await chat({ messages: [{ role: 'user', content: 'Hi' }], model: 'fail-model' });
+    assert.equal(res.status, 200);
+    assert.equal(textOf(sseEvents(await res.text())), 'Free answer.');
+  } finally {
+    delete process.env.KEYLESS_FALLBACK;
+  }
 });
 
 test('a gated free model falls through to the alternate free model', async () => {
   process.env.KEYLESS_MODEL = 'free-fail';
   process.env.KEYLESS_ALT_MODEL = 'mistral';
+  process.env.KEYLESS_FALLBACK = '1';
   try {
     const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '' });
     assert.equal(res.status, 200);
     assert.equal(textOf(sseEvents(await res.text())), 'Free answer.');
   } finally {
+    delete process.env.KEYLESS_FALLBACK;
     delete process.env.KEYLESS_MODEL;
     process.env.KEYLESS_ALT_MODEL = '';
   }
@@ -205,11 +264,13 @@ test('a dead free endpoint falls through to the backup free endpoint', async () 
   const stubPort = new URL(process.env.KEYLESS_ENDPOINT).port;
   process.env.KEYLESS_MODEL = 'free-fail';
   process.env.KEYLESS_BACKUP_ENDPOINT = `http://127.0.0.1:${stubPort}/free-backup`;
+  process.env.KEYLESS_FALLBACK = '1';
   try {
     const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '' });
     assert.equal(res.status, 200);
     assert.equal(textOf(sseEvents(await res.text())), 'Backup answer.');
   } finally {
+    delete process.env.KEYLESS_FALLBACK;
     delete process.env.KEYLESS_MODEL;
     process.env.KEYLESS_BACKUP_ENDPOINT = '';
   }
@@ -219,11 +280,13 @@ test('if every POST endpoint fails, the plain-text endpoint answers', async () =
   const stubPort = new URL(process.env.KEYLESS_ENDPOINT).port;
   process.env.KEYLESS_MODEL = 'free-fail';
   process.env.KEYLESS_TEXT_ENDPOINT = `http://127.0.0.1:${stubPort}/plain`;
+  process.env.KEYLESS_FALLBACK = '1';
   try {
     const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '' });
     assert.equal(res.status, 200);
     assert.equal(textOf(sseEvents(await res.text())), 'Plain answer.');
   } finally {
+    delete process.env.KEYLESS_FALLBACK;
     delete process.env.KEYLESS_MODEL;
     process.env.KEYLESS_TEXT_ENDPOINT = '';
   }
@@ -238,6 +301,7 @@ test('a transient rate limit is retried, then streams from OpenAI', async () => 
 
 test('when the free model fails too, the error is reported', async () => {
   process.env.KEYLESS_MODEL = 'free-fail';
+  process.env.KEYLESS_FALLBACK = '1';
   try {
     const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '' });
     assert.equal(res.status, 502);
@@ -245,6 +309,7 @@ test('when the free model fails too, the error is reported', async () => {
     assert.match(body.error, /HTTP 500/);
   } finally {
     delete process.env.KEYLESS_MODEL;
+    delete process.env.KEYLESS_FALLBACK;
   }
 });
 
@@ -255,7 +320,7 @@ test('with DEMO_MODE a total outage still answers', async () => {
     const res = await chat({ messages: [{ role: 'user', content: 'Hi' }] }, { 'x-openai-key': '' });
     assert.equal(res.status, 200);
     const events = sseEvents(await res.text());
-    assert.match(textOf(events), /Demo answer/);
+    assert.match(textOf(events), /Not a real answer/);
     assert.equal(events[events.length - 1].provider, 'demo');
   } finally {
     delete process.env.KEYLESS_MODEL;

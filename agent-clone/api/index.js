@@ -36,7 +36,9 @@ function config() {
   return {
     defaultModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
     openaiEndpoint: `${(process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '')}/chat/completions`,
-    freeEnabled: process.env.KEYLESS_FALLBACK !== '0',
+    freeEnabled: process.env.KEYLESS_FALLBACK === '1', // opt-in: public endpoints are rate-capped
+    geminiEndpoint: (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, ''),
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     freeEndpoint: envOr('KEYLESS_ENDPOINT', 'https://text.pollinations.ai/openai'),
     freeModel: process.env.KEYLESS_MODEL || 'openai',
     freeAltModel: envOr('KEYLESS_ALT_MODEL', 'mistral'),
@@ -93,6 +95,16 @@ function resolveKey(req) {
     if (key.length > 8 && key.length < 250) return key;
   }
   const envKey = (process.env.OPENAI_API_KEY || '').trim();
+  return envKey || null;
+}
+
+function resolveGeminiKey(req) {
+  const supplied = req.headers['x-gemini-key'];
+  if (typeof supplied === 'string') {
+    const key = supplied.trim();
+    if (key.length > 8 && key.length < 250) return key;
+  }
+  const envKey = (process.env.GEMINI_API_KEY || '').trim();
   return envKey || null;
 }
 
@@ -161,7 +173,7 @@ function upstreamErrorMessage(status, bodyText, retryAfterHeader) {
   const { code, message } = parseUpstreamError(bodyText);
   const haystack = `${code} ${message}`.toLowerCase();
 
-  if (status === 401 || status === 403) {
+  if (status === 401 || status === 403 || /api key not valid|api_key_invalid|invalid api key/.test(haystack)) {
     return {
       status: 401,
       retryable: false,
@@ -275,6 +287,88 @@ async function attemptPlainText({ endpoint, prompt, signal, timeoutMs }) {
     if (signal && signal.aborted) return { ok: false, aborted: true, status: 499 };
     return { ok: false, status: 504, bodyText: 'No response.' };
   }
+}
+
+function geminiContents(messages) {
+  // messages[0] is the system prompt
+  const system = messages[0] && messages[0].role === 'system' ? messages[0].content : '';
+  const rest = system ? messages.slice(1) : messages;
+  return {
+    system,
+    contents: rest.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }]
+    }))
+  };
+}
+
+async function attemptGemini({ endpoint, apiKey, model, messages, signal, timeoutMs }) {
+  const { system, contents } = geminiContents(messages);
+  const url = `${endpoint}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+  const payload = { contents };
+  if (system) payload.systemInstruction = { parts: [{ text: system }] };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(payload),
+      signal: withTimeout(signal, timeoutMs || 60000)
+    });
+    if (response.ok) return { ok: true, response };
+    const bodyText = await response.text().catch(() => '');
+    return { ok: false, status: response.status, bodyText };
+  } catch {
+    if (signal && signal.aborted) return { ok: false, aborted: true, status: 499 };
+    return { ok: false, status: 504, bodyText: 'Google did not respond in time.' };
+  }
+}
+
+async function streamGemini(res, upstream, { model, notices, signal }) {
+  writeStreamHead(res);
+  const send = (payload) => { if (!res.writableEnded) res.write(frame(payload)); };
+  for (const notice of notices || []) send({ type: 'notice', text: notice });
+
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let full = '';
+
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+
+      let newline;
+      while ((newline = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+
+        let parsed;
+        try { parsed = JSON.parse(data); } catch { continue; }
+        const parts = parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content && parsed.candidates[0].content.parts;
+        const text = Array.isArray(parts) ? parts.map((p) => (p && p.text) || '').join('') : '';
+        if (text) {
+          full += text;
+          send({ type: 'delta', text });
+        }
+      }
+    }
+  } catch {
+    if (!(signal && signal.aborted)) {
+      send({ type: 'error', error: 'The stream broke off mid-answer. Tap Retry.', code: 'stream_interrupted' });
+    }
+  }
+
+  if (!full && !(signal && signal.aborted)) {
+    send({ type: 'error', error: 'Gemini returned an empty answer. Tap Retry.', code: 'empty_answer' });
+  }
+  send({ type: 'done', model, provider: 'gemini' });
+  if (!res.writableEnded) res.end();
 }
 
 function sleep(ms, signal) {
@@ -417,6 +511,8 @@ app.get('/api/health', (req, res) => {
     ok: true,
     model: cfg.defaultModel,
     configured: Boolean((process.env.OPENAI_API_KEY || '').trim()),
+    geminiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+    geminiModel: cfg.geminiModel,
     freeModel: cfg.freeEnabled ? cfg.freeModel : null,
     freeProviders: cfg.freeEnabled ? [cfg.freeEndpoint, cfg.freeBackupEndpoint, cfg.freeTextEndpoint].filter(Boolean).length : 0,
     demo: cfg.demo,
@@ -436,11 +532,16 @@ app.post('/api/chat', async (req, res) => {
 
   const model = sanitizeModel(req.body && req.body.model, cfg.defaultModel);
   const apiKey = resolveKey(req);
+  const geminiKey = resolveGeminiKey(req);
+  const geminiModel = sanitizeModel(req.body && req.body.geminiModel, cfg.geminiModel);
   const askedModel = req.body && typeof req.body.model === 'string' && req.body.model.trim() ? model : cfg.defaultModel;
 
   const chain = [];
   if (apiKey) {
     chain.push({ name: 'openai', kind: 'completion', label: 'OpenAI', endpoint: cfg.openaiEndpoint, apiKey, model: askedModel, attempts: 3, timeoutMs: 60000 });
+  }
+  if (geminiKey) {
+    chain.push({ name: 'gemini', kind: 'gemini', label: 'Gemini', apiKey: geminiKey, model: geminiModel, endpoint: cfg.geminiEndpoint });
   }
   if (cfg.freeEnabled) {
     if (cfg.freeEndpoint) {
@@ -513,6 +614,30 @@ app.post('/api/chat', async (req, res) => {
       continue;
     }
 
+    if (provider.kind === 'gemini') {
+      const gres = await attemptGemini({
+        endpoint: provider.endpoint,
+        apiKey: provider.apiKey,
+        model: provider.model,
+        messages,
+        signal: controller.signal,
+        timeoutMs: 60000
+      });
+      if (gres.aborted) {
+        if (!res.headersSent) res.status(499).end();
+        return;
+      }
+      if (gres.ok) {
+        return streamGemini(res, gres.response, { model: provider.model, notices, signal: controller.signal });
+      }
+      const mappedG = upstreamErrorMessage(gres.status, gres.bodyText, null);
+      failures.push({ label: provider.label, status: mappedG.status, code: mappedG.code, message: mappedG.body.error });
+      if (provider.name === 'gemini' && (cfg.freeEnabled || cfg.demo)) {
+        notices.push('Gemini did not answer — trying the free model instead.');
+      }
+      continue;
+    }
+
     const result = await attemptCompletion({
       endpoint: provider.endpoint,
       apiKey: provider.apiKey,
@@ -540,13 +665,13 @@ app.post('/api/chat', async (req, res) => {
     const mapped = upstreamErrorMessage(result.status, result.bodyText, result.retryAfter);
     failures.push({ label: provider.label, status: mapped.status, code: mapped.code, message: mapped.body.error });
 
-    if (provider.name === 'openai' && (cfg.freeEnabled || cfg.demo)) {
+    if (provider.name === 'openai' && (geminiKey || cfg.freeEnabled || cfg.demo)) {
       const reason = mapped.code === 'insufficient_quota'
         ? 'Your OpenAI key has no credit'
         : mapped.code === 'bad_key'
           ? 'Your OpenAI key was rejected'
           : 'OpenAI did not respond properly';
-      notices.push(`${reason} — answered with the free model instead.`);
+      notices.push(`${reason} — answered with ${geminiKey ? 'Gemini' : 'the free model'} instead.`);
     }
   }
 

@@ -102,7 +102,13 @@
       <p class="dialog-sub">Nothing here leaves your browser, except the key sent to the server for your own requests.</p>
 
       <label class="field">
-        <span class="field-label">OpenAI API key</span>
+        <span class="field-label">Google Gemini API key <span class="field-tag">free</span></span>
+        <input type="password" id="geminiInput" placeholder="AIza…" autocomplete="off" spellcheck="false" />
+        <span class="field-hint">Free tier, no card: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></span>
+      </label>
+
+      <label class="field">
+        <span class="field-label">OpenAI API key <span class="field-tag">optional</span></span>
         <input type="password" id="keyInput" placeholder="sk-…" autocomplete="off" spellcheck="false" />
         <span class="field-hint" id="keyHint">Used only for your messages. Stored in this browser's localStorage.</span>
       </label>

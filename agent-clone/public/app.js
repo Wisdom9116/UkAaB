@@ -30,6 +30,7 @@
     dialog: $('settingsDialog'),
     settingsForm: $('settingsForm'),
     keyInput: $('keyInput'),
+    geminiInput: $('geminiInput'),
     modelInput: $('modelInput'),
     keyHint: $('keyHint'),
     settingsStatus: $('settingsStatus'),
@@ -43,7 +44,7 @@
   const state = {
     conversations: [],
     activeId: null,
-    settings: { model: '', key: '', theme: 'auto' },
+    settings: { model: '', key: '', geminiKey: '', theme: 'auto' },
     server: { configured: false, model: 'gpt-4o-mini', maxMessageChars: 8000, maxMessages: 40 },
     streaming: false,
     abort: null,
@@ -179,6 +180,7 @@
         state.settings = {
           model: typeof raw.settings.model === 'string' ? raw.settings.model : '',
           key: typeof raw.settings.key === 'string' ? raw.settings.key : '',
+          geminiKey: typeof raw.settings.geminiKey === 'string' ? raw.settings.geminiKey : '',
           theme: THEMES.includes(raw.settings.theme) ? raw.settings.theme : 'auto'
         };
       }
@@ -373,18 +375,27 @@
     }
 
     el.chatTitle.textContent = conv && conv.messages.length ? conv.title : 'New chat';
-    const usingFree = !state.server.configured && !state.settings.key && state.server.freeModel;
-    el.modelBadge.textContent = usingFree
-      ? `free · ${state.server.freeModel}`
-      : (state.settings.model || state.server.model || 'chat');
+    if (state.settings.geminiKey || state.server.geminiConfigured) {
+      el.modelBadge.textContent = state.settings.model || state.server.geminiModel || 'gemini';
+    } else if (!state.server.configured && !state.settings.key && state.server.freeModel) {
+      el.modelBadge.textContent = `free · ${state.server.freeModel}`;
+    } else {
+      el.modelBadge.textContent = state.settings.model || state.server.model || 'chat';
+    }
     updateEmptyNote();
     scrollToBottom(true);
   }
 
   function updateEmptyNote() {
-    const hasKey = state.server.configured || Boolean(state.settings.key);
+    const hasKey = state.server.configured || state.server.geminiConfigured ||
+      Boolean(state.settings.key) || Boolean(state.settings.geminiKey);
     const free = Boolean(state.server.freeModel);
 
+    if (!hasKey && !free) {
+      el.emptyNote.hidden = false;
+      el.emptyNote.innerHTML = 'No model connected yet. A free Gemini key takes about two minutes — <button type="button" data-action="settings">Connect one in Settings</button>.';
+      return;
+    }
     if (!hasKey && free) {
       el.emptyNote.hidden = false;
       el.emptyNote.innerHTML = `Free model (${escapeHtml(state.server.freeModel)}) — nothing to set up. <button type="button" data-action="settings">Use my own key instead</button>`;
@@ -408,14 +419,17 @@
     if (state.server.configured) {
       el.keyState.textContent = 'Server key active';
       el.keyState.classList.add('ok');
+    } else if (state.settings.geminiKey || state.server.geminiConfigured) {
+      el.keyState.textContent = 'Gemini connected';
+      el.keyState.classList.add('ok');
     } else if (state.settings.key) {
-      el.keyState.textContent = 'Your key (local)';
+      el.keyState.textContent = 'OpenAI key (local)';
       el.keyState.classList.add('ok');
     } else if (state.server.freeModel) {
       el.keyState.textContent = 'Free model — no key';
       el.keyState.classList.add('ok');
     } else {
-      el.keyState.textContent = 'No API key';
+      el.keyState.textContent = 'No model connected';
       el.keyState.classList.remove('ok');
     }
     updateEmptyNote();
@@ -475,10 +489,18 @@
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (state.settings.key) headers['x-openai-key'] = state.settings.key;
+      if (state.settings.geminiKey) headers['x-gemini-key'] = state.settings.geminiKey;
       res = await fetch('/api/chat', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ messages: payload, model: state.settings.model || undefined }),
+        body: JSON.stringify({
+          messages: payload,
+          // Never send a Gemini model id to OpenAI (or the reverse).
+          model: state.settings.model && !/^gemini/i.test(state.settings.model) ? state.settings.model : undefined,
+          geminiModel: state.settings.geminiKey && state.settings.model && !/^gpt|^o[0-9]/i.test(state.settings.model)
+            ? state.settings.model
+            : undefined
+        }),
         signal: controller.signal
       });
     } catch (err) {
@@ -618,12 +640,11 @@
 
   function openSettings(statusText) {
     el.keyInput.value = state.settings.key || '';
+    if (el.geminiInput) el.geminiInput.value = state.settings.geminiKey || '';
     el.modelInput.value = state.settings.model || state.server.model || '';
     el.keyHint.textContent = state.server.configured
       ? 'A server key is already configured. Pasting one here overrides it for your requests only.'
-      : state.server.freeModel
-        ? `Optional — leave blank to keep using the free ${state.server.freeModel} model. Your own key goes here.`
-        : "Used only for your messages, stored in this browser's localStorage.";
+      : 'Used only for your messages, kept in this browser. Gemini is preferred when both are set.';
     if (statusText) {
       el.settingsStatus.hidden = false;
       el.settingsStatus.textContent = statusText;
@@ -757,24 +778,29 @@
     el.settingsForm.addEventListener('submit', (e) => {
       e.preventDefault();
       state.settings.key = el.keyInput.value.trim();
+      state.settings.geminiKey = el.geminiInput ? el.geminiInput.value.trim() : '';
       state.settings.model = el.modelInput.value.trim();
-      if (state.settings.key && !/^[A-Za-z0-9_\-]{16,}$/.test(state.settings.key)) {
+      const badOpenAI = state.settings.key && !/^[A-Za-z0-9_\-]{16,}$/.test(state.settings.key);
+      const badGemini = state.settings.geminiKey && !/^[A-Za-z0-9_\-]{16,}$/.test(state.settings.geminiKey);
+      if (badOpenAI || badGemini) {
         el.settingsStatus.hidden = false;
-        el.settingsStatus.textContent = 'That key looks too short. Copy the full key from platform.openai.com.';
+        el.settingsStatus.textContent = 'That key looks too short — copy the full key from the provider.';
         el.settingsStatus.classList.add('bad');
         return;
       }
       saveState();
       updateKeyState();
       closeSettings();
-      toast(state.settings.key ? 'Key saved in this browser' : 'Settings saved');
+      toast((state.settings.key || state.settings.geminiKey) ? 'Key saved in this browser' : 'Settings saved');
       el.input.focus();
     });
 
     el.cancelSettings.addEventListener('click', closeSettings);
     el.clearKeyBtn.addEventListener('click', () => {
       state.settings.key = '';
+      state.settings.geminiKey = '';
       el.keyInput.value = '';
+      if (el.geminiInput) el.geminiInput.value = '';
       saveState();
       updateKeyState();
       el.settingsStatus.hidden = false;
@@ -816,6 +842,8 @@
         state.server = Object.assign({}, state.server, {
           configured: Boolean(data.configured),
           freeModel: typeof data.freeModel === 'string' && data.freeModel ? data.freeModel : null,
+          geminiConfigured: Boolean(data.geminiConfigured),
+          geminiModel: typeof data.geminiModel === 'string' && data.geminiModel ? data.geminiModel : null,
           model: typeof data.model === 'string' && data.model ? data.model : state.server.model,
           maxMessageChars: Number(data.maxMessageChars) || state.server.maxMessageChars,
           maxMessages: Number(data.maxMessages) || state.server.maxMessages
