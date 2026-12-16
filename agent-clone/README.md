@@ -1,5 +1,9 @@
 # Clone — standalone AI assistant app
 
+**Live:** https://agent-clone-eight.vercel.app — deployed on Vercel from this
+folder (`agent-clone/`), project `agent-clone`. It runs in demo mode until a key
+is added: paste one in **Settings**, or set `OPENAI_API_KEY` in the Vercel project.
+
 A small, dependency-light chat app: **Express + vanilla JS**, streaming answers over
 SSE, conversations saved in the browser, OpenAI as the model backend. Same shape as
 `ukaab-hub/` (Express app exported from `api/index.js`, deployable to Vercel).
