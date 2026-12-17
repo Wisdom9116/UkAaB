@@ -40,7 +40,28 @@ const stubHandler = (req, res) => {
     try { payload = JSON.parse(body || '{}'); } catch { /* ignore */ }
     const isFree = req.url.startsWith('/free/openai');
 
+    if (req.url.startsWith('/groq/models')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        data: [
+          { id: 'openai/gpt-oss-120b', owned_by: 'openai' },
+          { id: 'whisper-large-v3', owned_by: 'openai' },
+          { id: 'llama-3.3-70b-versatile', owned_by: 'meta' }
+        ]
+      }));
+    }
+
     if (req.url.startsWith('/groq/chat/completions')) {
+      if (payload.model === 'llama-3.3-70b-versatile') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({
+          error: {
+            message: 'The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.',
+            type: 'invalid_request_error',
+            code: 'model_not_found'
+          }
+        }));
+      }
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       for (const piece of ['Groq', ' answered', ' it.']) {
         res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
@@ -449,4 +470,25 @@ test('a chosen provider outranks a Gemini key left in the browser', async () => 
   assert.equal(res.status, 200);
   const events = sseEvents(await res.text());
   assert.equal(events[events.length - 1].provider, 'custom');
+});
+
+test('a retired model is swapped for one the key can actually use', async () => {
+  const res = await chat(
+    { messages: [{ role: 'user', content: 'Hi' }] },
+    { 'x-openai-key': 'gsk_testkey1234567890abcdef' }
+  );
+  assert.equal(res.status, 200);
+  const events = sseEvents(await res.text());
+  assert.equal(textOf(events), 'Groq answered it.');
+  assert.equal(events[events.length - 1].model, 'openai/gpt-oss-120b');
+});
+
+test('/api/models lists what the key can use, minus non-chat models', async () => {
+  const res = await fetch(`${appBase}/api/models`, {
+    headers: { 'x-provider': 'groq', 'x-provider-key': 'gsk_testkey1234567890abcdef' }
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.ok(body.models.includes('openai/gpt-oss-120b'));
+  assert.ok(!body.models.includes('whisper-large-v3'));
 });

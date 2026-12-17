@@ -6,7 +6,7 @@
   const MAX_TITLE = 48;
   const THEMES = ['auto', 'light', 'dark'];
   const PROVIDERS = {
-    groq: { label: 'Groq', model: 'llama-3.3-70b-versatile', hint: 'Key: console.groq.com/keys (free, no card)' },
+    groq: { label: 'Groq', model: 'openai/gpt-oss-120b', hint: 'Key: console.groq.com/keys (free, no card)' },
     cerebras: { label: 'Cerebras', model: 'llama3.1-8b', hint: 'Key: cloud.cerebras.ai (free, no card)' },
     openrouter: { label: 'OpenRouter', model: 'meta-llama/llama-3.3-70b-instruct:free', hint: 'Key: openrouter.ai/keys — use a model ending in :free' },
     mistral: { label: 'Mistral', model: 'mistral-small-latest', hint: 'Key: console.mistral.ai (free tier)' },
@@ -56,6 +56,8 @@
     providerModel: $('providerModel'),
     providerUrl: $('providerUrl'),
     providerHint: $('providerHint'),
+    providerModelList: $('providerModelList'),
+    modelOverrideHint: $('modelOverrideHint'),
     modelInput: $('modelInput'),
     keyHint: $('keyHint'),
     settingsStatus: $('settingsStatus'),
@@ -398,7 +400,7 @@
     if (state.settings.key) {
       el.modelBadge.textContent = state.settings.model || state.server.model || 'chat';
     } else if (provider.id && provider.key) {
-      el.modelBadge.textContent = provider.model || PROVIDERS[provider.id].model || provider.id;
+      el.modelBadge.textContent = state.activeModel || provider.model || PROVIDERS[provider.id].model || provider.id;
     } else if (state.settings.geminiKey || state.server.geminiConfigured) {
       const custom = state.settings.model && !/^gpt|^o[0-9]/i.test(state.settings.model) ? state.settings.model : null;
       el.modelBadge.textContent = custom || state.server.geminiModel || 'gemini';
@@ -601,6 +603,11 @@
               assistantMsg.notices = assistantMsg.notices || [];
               assistantMsg.notices.push(event.text);
               paintStream();
+            } else if (event.type === 'done' && typeof event.model === 'string' && event.model) {
+              if (state.settings.provider && state.settings.provider.id) {
+                state.activeModel = event.model;
+                updateBadge();
+              }
             } else if (event.type === 'error') {
               assistantMsg.error = true;
               assistantMsg.content += `${assistantMsg.content ? '\n\n' : ''}${event.error || 'Something went wrong.'}`;
@@ -691,6 +698,43 @@
     }
   }
 
+  // Ask the provider which models this key can use, so the field is a picker
+  // instead of a guessing game.
+  let modelsRequest = 0;
+  let modelsLoadedFor = '';
+  async function loadProviderModels() {
+    if (!el.providerSelect || !el.providerKey) return;
+    const id = el.providerSelect.value || '';
+    const key = el.providerKey.value.trim();
+    if (!id || !key) return;
+    if (`${id}:${key}` === modelsLoadedFor) return;
+    const ticket = ++modelsRequest;
+    try {
+      const response = await fetch('/api/models', {
+        headers: {
+          'x-provider': id,
+          'x-provider-key': key,
+          'x-provider-url': el.providerUrl ? el.providerUrl.value.trim() : ''
+        }
+      });
+      const data = await response.json().catch(() => null);
+      if (ticket !== modelsRequest) return;
+      if (!response.ok || !data || !Array.isArray(data.models)) return;
+      if (el.providerModelList) {
+        el.providerModelList.innerHTML = '';
+        for (const model of data.models) {
+          const option = document.createElement('option');
+          option.value = model;
+          el.providerModelList.appendChild(option);
+        }
+      }
+      modelsLoadedFor = `${id}:${key}`;
+      if (el.providerHint) {
+        el.providerHint.textContent = `${data.models.length} models available for this key — type in Model ID to pick one, or leave it empty.`;
+      }
+    } catch { /* offline or blocked; the field stays free-text */ }
+  }
+
   function syncProviderFields() {
     const meta = PROVIDERS[state.settings.provider.id] || null;
     if (el.providerUrl) el.providerUrl.hidden = state.settings.provider.id !== 'custom';
@@ -713,6 +757,11 @@
       syncProviderFields();
     }
     el.modelInput.value = state.settings.model || state.server.model || '';
+    if (el.modelOverrideHint) {
+      el.modelOverrideHint.textContent = state.settings.provider && state.settings.provider.id
+        ? 'Ignored while a provider is selected — use the Model ID field above.'
+        : 'Any chat-completions model ID your key can access.';
+    }
     el.keyHint.textContent = state.server.configured
       ? 'A server key is already configured. Pasting one here overrides it for your requests only.'
       : 'Kept in this browser and used only for your messages. A Groq, Cerebras or OpenRouter key pasted here is moved to the provider it belongs to.';
@@ -724,6 +773,7 @@
       el.settingsStatus.hidden = true;
       el.settingsStatus.classList.remove('bad');
     }
+    loadProviderModels();
     if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
     else el.dialog.setAttribute('open', '');
     setTimeout(() => el.keyInput.focus(), 60);
@@ -839,6 +889,11 @@
       toast(`Theme: ${next}`);
     });
 
+    if (el.providerKey) {
+      el.providerKey.addEventListener('change', loadProviderModels);
+      el.providerKey.addEventListener('blur', loadProviderModels);
+    }
+
     if (el.providerSelect) {
       el.providerSelect.addEventListener('change', () => {
         state.settings.provider = {
@@ -901,6 +956,7 @@
         openaiKey = '';
       }
 
+      state.activeModel = '';
       el.keyInput.value = openaiKey;
       if (el.geminiInput) el.geminiInput.value = geminiKey;
       if (el.providerSelect) {

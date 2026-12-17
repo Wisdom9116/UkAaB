@@ -99,7 +99,7 @@ function resolveKey(req) {
 }
 
 const PROVIDER_PRESETS = {
-  groq: { label: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
+  groq: { label: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b' },
   cerebras: { label: 'Cerebras', endpoint: 'https://api.cerebras.ai/v1/chat/completions', model: 'llama3.1-8b' },
   openrouter: { label: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' },
   mistral: { label: 'Mistral', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' }
@@ -131,6 +131,87 @@ function presetEndpoint(id) {
   return override || preset.endpoint;
 }
 
+// Providers retire model IDs without warning, so no single default can be
+// trusted forever. These are only preferences: whatever the key can actually
+// see wins, discovered from the provider's own /models endpoint.
+const MODEL_PREFERENCES = {
+  groq: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b', 'qwen/qwen3-32b'],
+  cerebras: ['llama3.1-8b', 'llama-3.3-70b', 'qwen-3-32b', 'gpt-oss-120b'],
+  openrouter: ['meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-chat-v3-0324:free', 'google/gemma-3-27b-it:free'],
+  mistral: ['mistral-small-latest', 'open-mistral-nemo', 'mistral-large-latest']
+};
+
+const NON_CHAT_MODEL = /whisper|tts|embed|moderation|guard|rerank|dall-e|stable-diffusion|sdxl|flux|ocr|audio|speech|image|vision-ocr/i;
+
+function modelsEndpointFor(endpoint) {
+  const value = String(endpoint || '');
+  if (!/\/chat\/completions\/?$/.test(value)) return '';
+  return value.replace(/\/chat\/completions\/?$/, '/models');
+}
+
+const modelCache = new Map();
+// Remembers the model that worked for a given endpoint+key, so a stale preset
+// default only costs one extra round-trip per warm instance.
+const workingModel = new Map();
+
+function workingModelKey(provider) {
+  // Keyed by the requested model too: an explicit model choice must never be
+  // overridden by a substitution remembered for a different request.
+  return `${provider.endpoint}|${String(provider.apiKey || '').slice(-8)}|${provider.model || ''}`;
+}
+
+// Reads the catalog a key can actually use. Returns [] on any failure — this is
+// a best-effort repair, never a hard dependency.
+async function listProviderModels({ endpoint, apiKey, signal, timeoutMs = 8000, cache = true }) {
+  const url = modelsEndpointFor(endpoint);
+  if (!url) return [];
+  const cached = modelCache.get(url);
+  if (cache && cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.ids;
+
+  const ctrl = new AbortController();
+  const relay = () => ctrl.abort();
+  if (signal) {
+    if (signal.aborted) return [];
+    signal.addEventListener('abort', relay, { once: true });
+  }
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      signal: ctrl.signal
+    });
+    if (!response.ok) return [];
+    const body = await response.json().catch(() => null);
+    const rows = body && (Array.isArray(body.data) ? body.data : Array.isArray(body.models) ? body.models : null);
+    if (!Array.isArray(rows)) return [];
+    const ids = rows
+      .map((row) => (typeof row === 'string' ? row : row && (row.id || row.name)))
+      .filter((id) => typeof id === 'string' && id && !NON_CHAT_MODEL.test(id));
+    if (ids.length) modelCache.set(url, { ids, at: Date.now() });
+    return ids;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', relay);
+  }
+}
+
+function pickModel(ids, providerId, avoid) {
+  const usable = (ids || []).filter((id) => id !== avoid);
+  for (const id of MODEL_PREFERENCES[providerId] || []) {
+    if (usable.includes(id)) return id;
+  }
+  return usable[0] || null;
+}
+
+function isModelError(status, bodyText) {
+  if (status === 404) return true;
+  const { code, message } = parseUpstreamError(bodyText);
+  const haystack = `${code} ${message}`.toLowerCase();
+  return /model_not_found|model.*not.*exist|do not have access|not have access|unknown model|no such model|decommissioned|invalid model/.test(haystack);
+}
+
 const DEFAULT_PROVIDER_HOSTS = [
   'api.groq.com',
   'api.cerebras.ai',
@@ -159,7 +240,7 @@ function resolveCustomProvider(req) {
   if (apiKey.length < 8 || apiKey.length > 250) return null;
 
   const preset = PROVIDER_PRESETS[id];
-  const endpoint = (preset ? preset.endpoint : String(req.headers['x-provider-url'] || '').trim());
+  const endpoint = (preset ? presetEndpoint(id) : String(req.headers['x-provider-url'] || '').trim());
 
   let parsed;
   try {
@@ -295,12 +376,15 @@ function upstreamErrorMessage(status, bodyText, retryAfterHeader) {
     };
   }
 
-  if (status === 404) {
+  if (status === 404 || isModelError(status, bodyText)) {
     return {
       status: 502,
       retryable: false,
       code: 'model_not_found',
-      body: { error: `That model ID does not exist or is not enabled${message ? ` (${message})` : ''}. Pick another model in Settings.`, code: 'model_not_found' }
+      body: {
+        error: `That model ID does not exist or is not enabled for this key${message ? ` (${message})` : ''}. Pick another one in Settings.`,
+        code: 'model_not_found'
+      }
     };
   }
 
@@ -612,6 +696,22 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.get('/api/models', async (req, res) => {
+  const cfg = config();
+  if (rateLimited(req, cfg.rateMax)) {
+    return res.status(429).json({ error: 'Too many requests. Take a breath and try again in a few minutes.', code: 'rate_limited' });
+  }
+  const custom = resolveCustomProvider(req);
+  if (custom && custom.error) return res.status(400).json({ error: custom.error, code: custom.code });
+  if (!custom) return res.status(400).json({ error: 'Pick a provider and paste its key first.', code: 'no_provider' });
+
+  const models = await listProviderModels({ endpoint: custom.endpoint, apiKey: custom.apiKey, cache: false });
+  if (!models.length) {
+    return res.status(502).json({ error: 'That key did not return a model list. Check the key and provider.', code: 'no_models' });
+  }
+  return res.json({ ok: true, provider: custom.id, models });
+});
+
 app.post('/api/chat', async (req, res) => {
   const cfg = config();
   if (rateLimited(req, cfg.rateMax)) {
@@ -751,10 +851,11 @@ app.post('/api/chat', async (req, res) => {
       continue;
     }
 
-    const result = await attemptCompletion({
+    const startModel = workingModel.get(workingModelKey(provider)) || provider.model;
+    let result = await attemptCompletion({
       endpoint: provider.endpoint,
       apiKey: provider.apiKey,
-      model: provider.model,
+      model: startModel,
       messages,
       signal: controller.signal,
       attempts: provider.attempts,
@@ -766,9 +867,39 @@ app.post('/api/chat', async (req, res) => {
       return;
     }
 
+    // The key may simply not have the model we guessed — ask the provider what
+    // it does offer and try again, instead of failing with "pick another model".
+    let usedModel = startModel;
+    if (!result.ok && isModelError(result.status, result.bodyText)) {
+      const available = await listProviderModels({
+        endpoint: provider.endpoint,
+        apiKey: provider.apiKey,
+        signal: controller.signal
+      });
+      provider.availableModels = available;
+      const retryModel = pickModel(available, provider.name, startModel);
+      if (retryModel) {
+        result = await attemptCompletion({
+          endpoint: provider.endpoint,
+          apiKey: provider.apiKey,
+          model: retryModel,
+          messages,
+          signal: controller.signal,
+          attempts: 1,
+          timeoutMs: provider.timeoutMs
+        });
+        if (result.ok) usedModel = retryModel;
+        if (result.aborted) {
+          if (!res.headersSent) res.status(499).end();
+          return;
+        }
+      }
+    }
+
     if (result.ok) {
+      if (usedModel) workingModel.set(workingModelKey(provider), usedModel);
       return streamUpstream(res, result.response, {
-        model: provider.model || cfg.freeModel,
+        model: usedModel || cfg.freeModel,
         provider: provider.name,
         notices: controller.signal.aborted ? [] : notices,
         signal: controller.signal
@@ -776,6 +907,10 @@ app.post('/api/chat', async (req, res) => {
     }
 
     const mapped = upstreamErrorMessage(result.status, result.bodyText, result.retryAfter);
+    if (mapped.code === 'model_not_found' && Array.isArray(provider.availableModels) && provider.availableModels.length) {
+      mapped.body.error = `This key can use: ${provider.availableModels.slice(0, 6).join(', ')}. Pick one in Settings, or leave Model override empty to let the app choose.`;
+      mapped.status = 502;
+    }
     failures.push({ label: provider.label, status: mapped.status, code: mapped.code, message: mapped.body.error });
 
     if (provider.name === 'openai' && !keyedProvider && (geminiKey || cfg.freeEnabled || cfg.demo)) {

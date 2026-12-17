@@ -82,6 +82,10 @@ answered via a small notice above the reply:
    OpenAI-compatible URL is allowed too, but only over https and only for
    allowlisted hosts (`CUSTOM_PROVIDER_HOSTS` adds more); anything else is
    refused, so this can't be used as an open proxy.
+   Providers retire model IDs, so the app asks the provider's `/models` what a
+   key can actually use, swaps in a working ID when the default is gone, and
+   remembers the choice for that warm instance. `GET /api/models` exposes the
+   same list to the Settings picker.
 4. **Public no-key endpoints** — off unless `KEYLESS_FALLBACK=1`. Measured in
    Dec 2026: pollinations is capped at 1 reply / 45 s per network, DuckDuckGo
    issues no token, Hack Club's endpoint and Cloudflare's playground are gone.

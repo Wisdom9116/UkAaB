@@ -125,14 +125,15 @@
         </select>
         <input type="url" id="providerUrl" placeholder="https://api.example.com/v1/chat/completions" hidden autocomplete="off" spellcheck="false" />
         <input type="password" id="providerKey" placeholder="API key" autocomplete="off" spellcheck="false" />
-        <input type="text" id="providerModel" placeholder="Model ID (optional)" autocomplete="off" spellcheck="false" />
+        <input type="text" id="providerModel" placeholder="Model ID (leave empty to auto-pick)" list="providerModelList" autocomplete="off" spellcheck="false" />
+        <datalist id="providerModelList"></datalist>
         <span class="field-hint" id="providerHint">Pick a provider and paste its key — none of these need a card.</span>
       </div>
 
       <label class="field">
         <span class="field-label">Model override</span>
         <input type="text" id="modelInput" placeholder="gpt-4o-mini" autocomplete="off" spellcheck="false" />
-        <span class="field-hint">Any chat-completions model ID your key can access.</span>
+        <span class="field-hint" id="modelOverrideHint">Any chat-completions model ID your key can access.</span>
       </label>
 
       <div class="field">
