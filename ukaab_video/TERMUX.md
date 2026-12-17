@@ -28,8 +28,8 @@ The project lives in this repo's `ukaab_video/` folder (contains
 
 ```bash
 pkg install -y wget
-wget https://github.com/Wisdom9116/UkAaB/archive/refs/heads/arena/d4863ec9-ukaab.tar.gz
-tar -xzf arena-d4863ec9-ukaab.tar.gz
+wget -O ukaab_video.tar.gz "https://github.com/Wisdom9116/UkAaB/archive/refs/heads/arena/d4863ec9-ukaab.tar.gz"
+tar -xzf ukaab_video.tar.gz
 cd UkAaB-arena-d4863ec9-ukaab/ukaab_video
 ```
 
