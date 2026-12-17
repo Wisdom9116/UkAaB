@@ -4,4 +4,9 @@ node_modules/
 .DS_Store
 *.log
 google_drive/
+.venv/
+ukaab_video/*.mp4
+ukaab_video/scenes_graded/
+ukaab_video/assets/
+ukaab_video/__pycache__/
 
