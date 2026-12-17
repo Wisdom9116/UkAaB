@@ -12,3 +12,5 @@ ukaab_video/__pycache__/
 
 ukaab_video/**/assets/
 ukaab_video/**/__pycache__/
+ukaab_video/show/film/_frames/
+ukaab_video/.stubs/
