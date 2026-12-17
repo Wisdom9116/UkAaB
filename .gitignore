@@ -5,8 +5,10 @@ node_modules/
 *.log
 google_drive/
 .venv/
-ukaab_video/*.mp4
+ukaab_video/**/*.mp4
 ukaab_video/scenes_graded/
 ukaab_video/assets/
 ukaab_video/__pycache__/
 
+ukaab_video/**/assets/
+ukaab_video/**/__pycache__/
