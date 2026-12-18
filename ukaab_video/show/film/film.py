@@ -121,9 +121,13 @@ def build_house():
     door_mat = mat_p("door_mat", (0.014, 0.013, 0.018), 0.85)
     door = make_cube("door", (0, 2.62, 1.05), (1.15, 0.12, 2.1), door_mat)
 
-    win_mat = mat_p("win_left_mat", (1.0, 0.74, 0.32), 0.35, 0.0,
-                    emission=(1.0, 0.66, 0.27), strength=4.5)
+    win_mat = mat_p("win_left_mat", (1.0, 0.62, 0.20), 0.35, 0.0,
+                    emission=(1.0, 0.56, 0.18), strength=2.8)
     win = make_cube("window_left", (-0.95, 2.59, 2.35), (0.62, 0.08, 0.92), win_mat)
+    # dark mullions cross over the window
+    mull_mat = mat_p("win_mull", (0.02, 0.018, 0.02), 0.9)
+    make_cube("win_mull_v", (-0.95, 2.585, 2.35), (0.045, 0.10, 0.92), mull_mat)
+    make_cube("win_mull_h", (-0.95, 2.585, 2.35), (0.62, 0.10, 0.045), mull_mat)
 
     win2_mat = mat_p("win_right_mat", (0.02, 0.025, 0.035), 0.85)
     win2 = make_cube("window_right", (0.95, 2.59, 2.35), (0.62, 0.08, 0.92), win2_mat)
@@ -170,13 +174,13 @@ def build_eira():
     for obj in [body, head, brim, crown, lantern, wand]:
         obj.parent = grp
 
-    light = point_light("eira_light", (0.10, 0.62, 1.12), (1.0, 0.70, 0.35), 95.0)
+    light = point_light("eira_light", (0.10, 0.62, 1.12), (1.0, 0.70, 0.35), 120.0)
     light.parent = grp
     return grp, light
 
 
 def build_bram():
-    cloak_mat = mat_p("bram_cloak", (0.030, 0.026, 0.042), 0.95)
+    cloak_mat = mat_p("bram_cloak", (0.043, 0.039, 0.058), 0.95)
     grp = bpy.data.objects.new("bram_group", None)
     bpy.data.collections["Collection"].objects.link(grp)
 
@@ -211,13 +215,13 @@ def setup_scene():
     moon = bpy.data.objects.new("moon_light", bpy.data.lights.new("moon_light", "SUN"))
     bpy.data.collections["Collection"].objects.link(moon)
     moon.rotation_euler = (math.radians(38), 0, math.radians(-24))
-    moon.data.energy = 1.15
+    moon.data.energy = 1.35
     moon.data.color = (0.62, 0.76, 0.95)
 
     fill = bpy.data.objects.new("fill_light", bpy.data.lights.new("fill_light", "POINT"))
     bpy.data.collections["Collection"].objects.link(fill)
     fill.location = (6.0, -8.0, 3.4)
-    fill.data.energy = 13.0
+    fill.data.energy = 17.0
     fill.data.color = (0.95, 0.82, 0.62)
     return scene
 
