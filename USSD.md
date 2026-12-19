@@ -1,4 +1,6 @@
-# 📱 USSD Short Code for UkAaB — `*9116#`
+# 📱 Proposed USSD Short Code for UkAaB — `*9116#`
+
+> **Important correction:** This code is only a proposal, not an assigned or live service. Its availability and owner are unknown. Do not dial it expecting UkAaB. Provider provisioning, applicable approvals, a connected backend, and possibly fees are required. Pricing, timelines, provider rankings and other claims below are unverified; obtain a current written quote and requirements from a provider.
 
 Your generated code: **`*9116#`**
 
@@ -14,7 +16,7 @@ Your generated code: **`*9116#`**
 |---|---|---|
 | **1st choice** | **`*9116#`** | Your brand number (`Wisdom9116`). Short, memorable, easy to say on radio/TV: *"dial star nine-one-one-six hash"*. |
 | 2nd choice | `*8522#` | Spells **UKAA** on a phone keypad (8=U, 5=K, 2=A, 2=A). Clever backup if 9116 is taken. |
-| 3rd choice | `*713*9116#` | Long-form. Works even if the short code is gone — give the aggregator this as your fallback. |
+| 3rd choice | `*713*9116#` | Long-form proposal; ask the provider whether it is available. |
 
 **Already taken in Ghana (don't apply for these):** `*170#` (MTN MoMo), `*713#` (AirtelTigo), `*737#` (Telecel), `*110#`, `*120#` (banking).
 
