@@ -65,20 +65,30 @@ module.exports = async function (req, res) {
   // If Resend API Key is provided, dispatch real emails via Resend
   if (RESEND_API_KEY) {
     try {
+      const sender = process.env.SENDER_EMAIL || 'Ukaab Engineers <onboarding@resend.dev>';
+
       // 1. Send Auto-Reply to Client
-      await fetch('https://api.resend.com/emails', {
+      const clientRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: process.env.SENDER_EMAIL || 'Ukaab Engineers <onboarding@resend.dev>',
-          to: recipientEmail,
+          from: sender,
+          to: [recipientEmail],
           subject: 'Your project starts here — Ukaab Engineers',
           html: autoReplyHtml,
         }),
       });
+      const clientData = await clientRes.json();
+      if (!clientRes.ok) {
+        console.error('Resend client email error:', clientData);
+        // If Resend test domain restrictions apply (e.g. only account owner can be emailed on onboarding@resend.dev)
+        return res.status(clientRes.status).json({
+          error: clientData.message || 'Error sending email via Resend'
+        });
+      }
 
       // 2. Send Alert to Admin
       await fetch('https://api.resend.com/emails', {
@@ -88,8 +98,8 @@ module.exports = async function (req, res) {
           Authorization: `Bearer ${RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: process.env.SENDER_EMAIL || 'Ukaab Engineers <onboarding@resend.dev>',
-          to: ADMIN_EMAIL,
+          from: sender,
+          to: [ADMIN_EMAIL],
           reply_to: recipientEmail,
           subject: `[New Lead] ${clientName} - ${selectedService}`,
           html: adminAlertHtml,
