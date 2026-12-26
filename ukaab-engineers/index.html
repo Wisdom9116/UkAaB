@@ -33,7 +33,7 @@
 </head>
 <body>
 <div class="topbar"><div class="wrap"><span>BUILT WITH PURPOSE. MADE TO LAST.</span><span class="top-right">Construction <strong>✳</strong> Skilled trades <strong>✳</strong> Digital solutions</span></div></div>
-<header class="wrap nav"><a class="logo" href="#top" aria-label="Ukaab Engineers home"><img class="logo-mark" src="icon-192.png" width="34" height="34" alt=""><span>ukaab<small>ENGINEERS</small></span></a><nav class="nav-links" id="nav-links" aria-label="Main navigation"><a href="#contact">Find a worker</a><a href="#about">About us</a><a href="#services">What we do</a><a href="#process">Our approach</a><a href="#comments">Comments</a><a href="#contact">Contact</a></nav><a class="button" href="#contact">Start a project <span class="arrow">↗</span></a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">☰</button></header>
+<header class="wrap nav"><a class="logo" href="#top" aria-label="Ukaab Engineers home"><img class="logo-mark" src="icon-192.png" width="34" height="34" alt=""><span>ukaab<small>ENGINEERS</small></span></a><nav class="nav-links" id="nav-links" aria-label="Main navigation"><a href="#contact">Find a worker</a><a href="#about">About us</a><a href="#services">What we do</a><a href="#process">Our approach</a><a href="#comments">Comments</a><a href="#contact">Contact</a><a href="card.html" id="nav-card-link">Digital Card</a></nav><div style="display:flex;gap:12px;align-items:center"><button class="button lime" id="btn-open-card" type="button" style="padding:14px 18px;gap:8px">📇 Business Card</button><a class="button" href="#contact">Start a project <span class="arrow">↗</span></a></div><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">☰</button></header>
 <main id="top">
 <section class="hero"><div class="wrap hero-inner"><div class="eyebrow">Your vision. Our craft.</div><h1>Building ideas<br>into <em>reality.</em></h1><p>From the foundations of your building to the future of your business online, we bring the skills to make it happen.</p><a class="button lime" href="#services">Explore our services <span class="arrow">↗</span></a><a class="worker-link" href="#contact">Find a worker ↗</a></div><div class="hero-bottom">Built for what's next</div></section>
 <div class="ticker"><div class="wrap ticker-inner"><span>Construction</span><span>Skilled trades</span><span>Digital solutions</span><span>Made with purpose</span></div></div>
@@ -55,10 +55,89 @@
 <section class="contact" id="contact"><div class="wrap"><div class="contact-inner"><div><div class="label"><b>05 /</b> LET'S WORK TOGETHER</div><h2>Have a project<br>in mind?</h2><p>Big idea or small detail, we’d love to hear about it.<br>Let’s build something meaningful together.</p></div><button class="button" id="open-brief" aria-expanded="false" aria-controls="brief">Prepare a project brief <span class="arrow">↗</span></button></div><div class="contacts-grid" aria-label="Contact our specialists">
 <article class="contact-card"><span class="role">Building construction</span><h3>Francis Atsigah</h3><a class="contact-number" href="tel:+233243345922">024 334 5922</a><div class="actions"><a href="tel:+233243345922">Call Francis ↗</a><a href="https://wa.me/233243345922" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></article>
 <article class="contact-card"><span class="role">Plumbing</span><h3>Ebenezer Yevu</h3><a class="contact-number" href="tel:+233546495846">054 649 5846</a><div class="actions"><a href="tel:+233546495846">Call Ebenezer ↗</a><a href="https://wa.me/233546495846" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></article>
-<article class="contact-card"><span class="role">Data science</span><h3>Wisdom Yevu</h3><a class="contact-number" href="tel:+233202093415">020 209 3415</a><div class="actions"><a href="tel:+233202093415">Call ↗</a><a href="https://wa.me/233202093415" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div><a class="contact-number" href="tel:+233546008949">054 600 8949</a><div class="actions"><a href="tel:+233546008949">Call ↗</a><a href="https://wa.me/233546008949" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></article>
+<article class="contact-card" style="border:2px solid var(--ink);background:rgba(255,255,255,0.85);position:relative"><span class="role">Data science &amp; Digital Solutions</span><h3>Wisdom Yevu</h3><a class="contact-number" href="tel:+233546008949">054 600 8949</a><a class="contact-number" href="tel:+233202093415" style="margin-top:-6px;font-weight:500;font-size:13px;color:var(--muted)">Alt: 020 209 3415</a><div class="actions" style="margin-bottom:12px"><a href="tel:+233546008949">Call ↗</a><a href="https://wa.me/233546008949" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a><a href="mailto:yevuwisdom8@gmail.com">Email ↗</a></div><button type="button" class="button lime" id="btn-view-biz-card" style="width:100%;padding:10px;font-size:11px;gap:6px">📇 Open Digital Business Card</button></article>
 <article class="contact-card"><span class="role">Steel bending</span><h3>Émile Chèche Agbeve</h3><a class="contact-number" href="tel:+233543906054">054 390 6054</a><div class="actions"><a href="tel:+233543906054">Call Émile ↗</a><a href="https://wa.me/233543906054" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></article>
 </div><form class="brief" id="brief" hidden><strong>Tell us about your project</strong><p>Submit your project details below. We will immediately email you a confirmation and follow up with next steps.</p><label for="name">Your name</label><input id="name" required autocomplete="name"><label for="email">Your email</label><input id="email" type="email" required autocomplete="email" placeholder="name@example.com"><label for="phone">Phone / WhatsApp (optional)</label><input id="phone" type="tel" autocomplete="tel" placeholder="+233 ..."><label for="service">Service needed</label><select id="service"><option>Building construction</option><option>Plumbing</option><option>Carpentry</option><option>POP &amp; ceilings</option><option>Electrical work</option><option>Steel bending</option><option>Data science</option><option>Website or digital tools</option><option>AI-assisted solution</option><option>Other</option></select><label for="details">Project details</label><textarea id="details" required placeholder="Tell us a little about what you need..."></textarea><button class="button" type="submit" id="brief-submit">Send project brief <span class="arrow">↗</span></button><p id="feedback" role="status"></p><textarea id="copy-fallback" aria-label="Project brief to copy" readonly hidden></textarea></form></div></section>
-</main><button class="chat-launch" type="button" id="chat-launch" aria-controls="chat-panel" aria-expanded="false">✳ Ask Ukaab</button><section class="chat-panel" id="chat-panel" aria-label="Ukaab website assistant" hidden><div class="chat-head"><div><strong>Ukaab assistant</strong><br><small>Questions about our website</small></div><button type="button" id="chat-close" aria-label="Close chat">×</button></div><div class="chat-body" id="chat-messages" aria-live="polite"><p class="chat-message">Hello! Ask me about our services, or contact a person below. Questions may be sent to an AI provider when AI is enabled; please don’t share sensitive information here.</p></div><div class="chat-human"><strong>Talk to a person on WhatsApp:</strong><br><a href="https://wa.me/233202093415" target="_blank" rel="noopener noreferrer">Wisdom</a><a href="https://wa.me/233243345922" target="_blank" rel="noopener noreferrer">Francis</a><a href="https://wa.me/233543906054" target="_blank" rel="noopener noreferrer">Émile</a><a href="https://wa.me/233546495846" target="_blank" rel="noopener noreferrer">Ebenezer</a><br><a href="#contact" id="chat-workers">All worker contacts ↗</a></div><form class="chat-form" id="chat-form"><input id="chat-input" aria-label="Your question" placeholder="Ask a question…" maxlength="1500" required><button type="submit">Send</button></form></section><footer class="footer"><div class="wrap"><div class="footer-top"><div><a class="logo" href="#top"><img class="logo-mark" src="icon-192.png" width="34" height="34" alt=""><span>ukaab<small>ENGINEERS</small></span></a><p>Building spaces, creating solutions, and bringing good ideas to life.</p></div><div class="footer-links"><a href="#about">About</a><a href="#services">Services</a><a href="#process">Our approach</a><a href="#comments">Comments</a><a href="#contact">Contact</a></div></div><div class="footer-bottom"><span>© <span id="year"></span> Ukaab Engineers. All rights reserved.</span><span>Built for what’s next. ↗</span></div></div></footer>
+</main><button class="chat-launch" type="button" id="chat-launch" aria-controls="chat-panel" aria-expanded="false">✳ Ask Ukaab</button><section class="chat-panel" id="chat-panel" aria-label="Ukaab website assistant" hidden><div class="chat-head"><div><strong>Ukaab assistant</strong><br><small>Questions about our website</small></div><button type="button" id="chat-close" aria-label="Close chat">×</button></div><div class="chat-body" id="chat-messages" aria-live="polite"><p class="chat-message">Hello! Ask me about our services, or contact a person below. Questions may be sent to an AI provider when AI is enabled; please don’t share sensitive information here.</p></div><div class="chat-human"><strong>Talk to a person on WhatsApp:</strong><br><a href="https://wa.me/233202093415" target="_blank" rel="noopener noreferrer">Wisdom</a><a href="https://wa.me/233243345922" target="_blank" rel="noopener noreferrer">Francis</a><a href="https://wa.me/233543906054" target="_blank" rel="noopener noreferrer">Émile</a><a href="https://wa.me/233546495846" target="_blank" rel="noopener noreferrer">Ebenezer</a><br><a href="#contact" id="chat-workers">All worker contacts ↗</a></div><form class="chat-form" id="chat-form"><input id="chat-input" aria-label="Your question" placeholder="Ask a question…" maxlength="1500" required><button type="submit">Send</button></form></section><style>
+.bizcard-modal-backdrop{position:fixed;inset:0;background:rgba(14,21,17,0.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .25s ease}
+.bizcard-modal-backdrop.open{opacity:1;pointer-events:auto}
+.bizcard-container{width:100%;max-width:420px;background:#18241f;border:1px solid rgba(213,228,106,0.3);border-radius:24px;box-shadow:0 30px 70px rgba(0,0,0,0.6);overflow:hidden;position:relative;color:#f5f7f2;transform:scale(0.95);transition:transform .25s ease}
+.bizcard-modal-backdrop.open .bizcard-container{transform:scale(1)}
+.bizcard-close{position:absolute;top:14px;right:14px;width:32px;height:32px;background:rgba(255,255,255,0.12);border:0;color:#fff;border-radius:50%;font-size:20px;cursor:pointer;display:grid;place-items:center;z-index:10;transition:background .2s}
+.bizcard-close:hover{background:rgba(255,255,255,0.25)}
+.bizcard-header{height:90px;background:linear-gradient(135deg,#1f382a 0%,#2d4f3b 100%);position:relative}
+.bizcard-body{padding:0 22px 24px;text-align:center;margin-top:-45px}
+.bizcard-avatar{width:88px;height:88px;border-radius:50%;background:#111b15;border:3px solid var(--lime);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-family:Manrope,sans-serif;font-weight:800;font-size:32px;color:var(--lime);box-shadow:0 6px 20px rgba(0,0,0,0.4)}
+.bizcard-name{font:800 23px Manrope,sans-serif;color:#fff;margin:0 0 3px}
+.bizcard-role{font-size:11.5px;font-weight:700;color:var(--lime);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+.bizcard-company{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#a3b19f;background:rgba(255,255,255,0.05);padding:4px 12px;border-radius:20px;border:1px solid rgba(255,255,255,0.08);margin-bottom:16px}
+.bizcard-btn-grid{display:grid;gap:9px;margin-bottom:18px}
+.bizcard-btn{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;border-radius:12px;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;border:none;transition:.2s}
+.bizcard-btn-save{background:var(--lime);color:#121b16}
+.bizcard-btn-save:hover{background:#e2ef87}
+.bizcard-btn-wa{background:#25D366;color:#0b2212}
+.bizcard-btn-wa:hover{background:#2ef378}
+.bizcard-btn-call{background:#22322a;color:#fff;border:1px solid rgba(255,255,255,0.1)}
+.bizcard-btn-call:hover{background:#2b3f34;border-color:rgba(213,228,106,0.4)}
+.bizcard-details{background:rgba(18,27,22,0.65);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;text-align:left;font-size:12.5px}
+.bizcard-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05)}
+.bizcard-row:last-child{border-bottom:none}
+.bizcard-row span:first-child{color:#9ca897}
+.bizcard-row a,.bizcard-row span:last-child{color:#fff;font-weight:600}
+.bizcard-row a:hover{color:var(--lime)}
+.bizcard-link-out{display:block;margin-top:14px;font-size:11.5px;color:var(--lime);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+</style>
+
+<div class="bizcard-modal-backdrop" id="bizcard-modal" aria-hidden="true">
+  <div class="bizcard-container" role="dialog" aria-modal="true" aria-labelledby="modal-card-title">
+    <button class="bizcard-close" id="bizcard-close-btn" aria-label="Close Business Card">&times;</button>
+    <div class="bizcard-header"></div>
+    <div class="bizcard-body">
+      <div class="bizcard-avatar">WY</div>
+      <h2 class="bizcard-name" id="modal-card-title">Wisdom Yevu</h2>
+      <div class="bizcard-role">Data Science &amp; Digital Solutions Lead</div>
+      <div class="bizcard-company">
+        <img src="icon-192.png" width="14" height="14" alt="" style="border-radius:2px">
+        <span>Ukaab Engineers • Ghana 🇬🇭</span>
+      </div>
+
+      <div class="bizcard-btn-grid">
+        <button class="bizcard-btn bizcard-btn-save" type="button" onclick="downloadWisdomVCard()">
+          <span>💾 Save Contact to Phone (.vcf)</span>
+        </button>
+        <a class="bizcard-btn bizcard-btn-wa" href="https://wa.me/233546008949?text=Hello%20Wisdom,%20I%20viewed%20your%20business%20card%20on%20Ukaab%20Engineers%20and%20would%20like%20to%20connect!" target="_blank" rel="noopener noreferrer">
+          <span>💬 WhatsApp (+233 54 600 8949)</span>
+        </a>
+        <a class="bizcard-btn bizcard-btn-call" href="tel:+233546008949">
+          <span>📞 Call Line 1: 054 600 8949</span>
+        </a>
+      </div>
+
+      <div class="bizcard-details">
+        <div class="bizcard-row">
+          <span>Alternative Phone:</span>
+          <a href="tel:+233202093415">020 209 3415</a>
+        </div>
+        <div class="bizcard-row">
+          <span>Direct Email:</span>
+          <a href="mailto:yevuwisdom8@gmail.com">yevuwisdom8@gmail.com</a>
+        </div>
+        <div class="bizcard-row">
+          <span>Services:</span>
+          <span>Data, AI &amp; Web Systems</span>
+        </div>
+        <div class="bizcard-row">
+          <span>Location:</span>
+          <span>Accra, Ghana</span>
+        </div>
+      </div>
+
+      <a href="card.html" class="bizcard-link-out">Open Full Standalone Business Card Page ↗</a>
+    </div>
+  </div>
+</div>
+
+<footer class="footer"><div class="wrap"><div class="footer-top"><div><a class="logo" href="#top"><img class="logo-mark" src="icon-192.png" width="34" height="34" alt=""><span>ukaab<small>ENGINEERS</small></span></a><p>Building spaces, creating solutions, and bringing good ideas to life.</p></div><div class="footer-links"><a href="#about">About</a><a href="#services">Services</a><a href="#process">Our approach</a><a href="#comments">Comments</a><a href="#contact">Contact</a><a href="card.html">Digital Card</a></div></div><div class="footer-bottom"><span>© <span id="year"></span> Ukaab Engineers. All rights reserved.</span><span>Built for what’s next. ↗</span></div></div></footer>
 <script>
 const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('#nav-links');toggle.addEventListener('click',()=>{const open=nav.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close menu':'Open menu')});nav.addEventListener('click',e=>{if(e.target.closest('a')){nav.classList.remove('open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open menu')}});document.querySelector('#year').textContent=new Date().getFullYear();const openBrief=document.querySelector('#open-brief'),brief=document.querySelector('#brief');openBrief.addEventListener('click',()=>{brief.hidden=!brief.hidden;openBrief.setAttribute('aria-expanded',String(!brief.hidden));if(!brief.hidden)document.querySelector('#name').focus()});brief.addEventListener('submit',async e=>{e.preventDefault();const name=document.querySelector('#name').value.trim();const email=document.querySelector('#email').value.trim();const phone=document.querySelector('#phone')?document.querySelector('#phone').value.trim():'';const service=document.querySelector('#service').value;const details=document.querySelector('#details').value.trim();const feedback=document.querySelector('#feedback'),fallback=document.querySelector('#copy-fallback'),submitBtn=document.querySelector('#brief-submit');feedback.style.color='';feedback.textContent='Sending your project brief...';if(submitBtn)submitBtn.disabled=true;try{const res=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,phone,service,details})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Failed to send brief');feedback.style.color='#1e2b25';feedback.textContent='✓ Thank you, '+name+'! Your project brief has been received. We will contact you shortly.';brief.reset()}catch(err){console.error(err);feedback.style.color='#b91c1c';feedback.textContent='Brief copied to clipboard! You can also message us directly on WhatsApp below.';const text=`Ukaab Engineers project enquiry\nName: ${name}\nEmail: ${email}\nPhone: ${phone}\nService: ${service}\nDetails: ${details}`;try{await navigator.clipboard.writeText(text);fallback.hidden=true}catch{fallback.hidden=false;fallback.value=text;fallback.select()}}finally{if(submitBtn)submitBtn.disabled=false}});
 </script>
@@ -126,4 +205,13 @@ const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('
  }
  form.addEventListener('submit',async e=>{e.preventDefault();const question=input.value.trim();if(!question)return;input.value='';add(question,'user');send.disabled=true;let request=[...history,{role:'user',content:question}].slice(-10);try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:request})});const data=await response.json();if(!response.ok||!data.answer)throw new Error(data.error||'AI help is temporarily unavailable. Please contact a person below.');add(data.answer,'assistant');history=[...request,{role:'assistant',content:data.answer}].slice(-9)}catch(error){add(fallback(question),'assistant')}finally{send.disabled=false;input.focus()}});
 })();
+function downloadWisdomVCard(){const v=['BEGIN:VCARD','VERSION:3.0','N:Yevu;Wisdom;;;','FN:Wisdom Yevu','ORG:Ukaab Engineers','TITLE:Data Science & Digital Solutions Lead','TEL;TYPE=WORK,VOICE,pref:+233546008949','TEL;TYPE=CELL,VOICE:+233202093415','EMAIL;TYPE=PREF,INTERNET:yevuwisdom8@gmail.com','URL:https://ukaab-engineers.vercel.app/','ADR;TYPE=WORK:;;Accra;;Greater Accra;;Ghana','NOTE:Ukaab Engineers - Building construction, skilled trades & digital solutions in Ghana.','END:VCARD'].join('\r\n');const b=new Blob([v],{type:'text/vcard;charset=utf-8'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='Wisdom-Yevu-Ukaab-Engineers.vcf';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u)}
+const bizModal=document.getElementById('bizcard-modal'),btnOpenCard=document.getElementById('btn-open-card'),btnViewCard=document.getElementById('btn-view-biz-card'),btnCloseCard=document.getElementById('bizcard-close-btn');
+function openBizCard(){if(bizModal){bizModal.classList.add('open');bizModal.setAttribute('aria-hidden','false')}}
+function closeBizCard(){if(bizModal){bizModal.classList.remove('open');bizModal.setAttribute('aria-hidden','true')}}
+if(btnOpenCard)btnOpenCard.addEventListener('click',openBizCard);
+if(btnViewCard)btnViewCard.addEventListener('click',openBizCard);
+if(btnCloseCard)btnCloseCard.addEventListener('click',closeBizCard);
+if(bizModal)bizModal.addEventListener('click',e=>{if(e.target===bizModal)closeBizCard()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&bizModal&&bizModal.classList.contains('open'))closeBizCard()});
 </script></body></html>
