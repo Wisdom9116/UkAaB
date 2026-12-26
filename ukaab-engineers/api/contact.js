@@ -40,7 +40,7 @@ module.exports = async function (req, res) {
         <p style="margin: 4px 0;"><strong>Details:</strong> ${projectDetails.replace(/\n/g, '<br>')}</p>
       </div>
       <p>We are reviewing your note right now and will reach out with initial thoughts, availability, and next steps.</p>
-      <p>Need immediate assistance? Feel free to reply directly to this email or call/WhatsApp us at <strong>+233 24 334 5922</strong>.</p>
+      <p>Need immediate assistance? Feel free to reply directly to this email or call/WhatsApp us at <strong>+233 20 209 3415</strong>.</p>
       <br>
       <p style="margin: 0;">Warm regards,</p>
       <p style="margin: 4px 0 0; font-weight: bold; font-size: 16px;">The Ukaab Engineers Team</p>
