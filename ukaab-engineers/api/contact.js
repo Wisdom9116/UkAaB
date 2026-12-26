@@ -82,11 +82,29 @@ module.exports = async function (req, res) {
         }),
       });
       const clientData = await clientRes.json();
+
+      // If sending to client failed (e.g. Resend free tier restriction on unverified domains),
+      // still deliver lead alert to Admin so Wisdom receives the inquiry!
       if (!clientRes.ok) {
-        console.error('Resend client email error:', clientData);
-        // If Resend test domain restrictions apply (e.g. only account owner can be emailed on onboarding@resend.dev)
-        return res.status(clientRes.status).json({
-          error: clientData.message || 'Error sending email via Resend'
+        try {
+          await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${RESEND_API_KEY}`,
+            },
+            body: JSON.stringify({
+              from: sender,
+              to: [ADMIN_EMAIL],
+              reply_to: recipientEmail,
+              subject: `[New Lead] ${clientName} - ${selectedService}`,
+              html: adminAlertHtml,
+            }),
+          });
+        } catch (_) {}
+
+        return res.status(400).json({
+          error: clientData.message || 'Email delivery restricted. Check Resend domain verification.'
         });
       }
 
