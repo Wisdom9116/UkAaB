@@ -1,5 +1,7 @@
 // Server-side contact endpoint for Vercel
 // Receives client project brief and sends notification + Option 3 auto-reply
+const nodemailer = require('nodemailer');
+
 module.exports = async function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
@@ -24,8 +26,9 @@ module.exports = async function (req, res) {
   const projectDetails = details.trim();
   const clientPhone = (phone || 'Not provided').trim();
 
-  // Destination admin email
   const ADMIN_EMAIL = process.env.CONTACT_ADMIN_EMAIL || 'dorothyodoiismybestfriend@gmail.com';
+  const GMAIL_USER = process.env.GMAIL_USER || 'dorothyodoiismybestfriend@gmail.com';
+  const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
   const RESEND_API_KEY = process.env.RESEND_API_KEY;
 
   // Auto-reply HTML & Text (Option 3)
@@ -62,13 +65,50 @@ module.exports = async function (req, res) {
     </div>
   `;
 
-  // If Resend API Key is provided, dispatch real emails via Resend
+  // 1. Preferred Method: Gmail SMTP with App Password
+  // This sends directly from your Gmail to ANY recipient in the world with zero domain restrictions!
+  if (GMAIL_APP_PASSWORD) {
+    try {
+      const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          user: GMAIL_USER,
+          pass: GMAIL_APP_PASSWORD.replace(/\s+/g, ''),
+        },
+      });
+
+      // Send auto-reply to the client
+      await transporter.sendMail({
+        from: `"Ukaab Engineers" <${GMAIL_USER}>`,
+        to: recipientEmail,
+        subject: 'Your project starts here — Ukaab Engineers',
+        html: autoReplyHtml,
+      });
+
+      // Send lead notification to Admin
+      await transporter.sendMail({
+        from: `"Ukaab Engineers" <${GMAIL_USER}>`,
+        to: ADMIN_EMAIL,
+        replyTo: recipientEmail,
+        subject: `[New Lead] ${clientName} - ${selectedService}`,
+        html: adminAlertHtml,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Your project brief has been sent! Check your inbox for confirmation.',
+      });
+    } catch (smtpErr) {
+      console.error('Gmail SMTP delivery error:', smtpErr);
+    }
+  }
+
+  // 2. Fallback: Resend API
   if (RESEND_API_KEY) {
     try {
       const sender = process.env.SENDER_EMAIL || 'Ukaab Engineers <onboarding@resend.dev>';
 
-      // 1. Always send Lead Alert to Admin (dorothyodoiismybestfriend@gmail.com)
-      // This is guaranteed to succeed on Resend because it is the registered account owner!
+      // Send alert to admin
       await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -84,9 +124,7 @@ module.exports = async function (req, res) {
         }),
       });
 
-      // 2. Attempt to send Auto-Reply to Client
-      // If client is on external domain and Resend is still in sandbox mode, Resend will reject this part.
-      // We catch it gracefully so the client sees a clean, professional success message rather than a raw API error!
+      // Attempt client auto-reply
       try {
         await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -101,13 +139,11 @@ module.exports = async function (req, res) {
             html: autoReplyHtml,
           }),
         });
-      } catch (clientSendErr) {
-        console.warn('Auto-reply to external client suppressed by Resend sandbox rules:', clientSendErr);
-      }
+      } catch (_) {}
 
       return res.status(200).json({
         success: true,
-        message: 'Thank you! Your project brief has been received. Our team will contact you shortly.',
+        message: 'Your project brief has been received. Our team will contact you shortly.',
       });
     } catch (err) {
       console.error('Error dispatching emails:', err);
@@ -115,9 +151,8 @@ module.exports = async function (req, res) {
     }
   }
 
-  // Graceful fallback when email gateway key is pending configuration
   return res.status(200).json({
     success: true,
-    message: 'Thank you! Your project brief has been recorded. Our team will contact you shortly.',
+    message: 'Your project brief has been recorded. Our team will contact you shortly.',
   });
 };
