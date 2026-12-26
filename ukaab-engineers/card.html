@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#18241f">
+<title>Wisdom Yevu | Digital Business Card | Ukaab Engineers</title>
+<meta name="description" content="Digital Business Card for Wisdom Yevu — Data Science & Digital Solutions Lead at Ukaab Engineers, Ghana.">
+<link rel="canonical" href="https://ukaab-engineers.vercel.app/card.html">
+<meta property="og:title" content="Wisdom Yevu — Digital Business Card | Ukaab Engineers">
+<meta property="og:description" content="Connect with Wisdom Yevu. Call, WhatsApp, email, or save contact details directly to your phone.">
+<meta property="og:image" content="https://ukaab-engineers.vercel.app/icon-512.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-dark: #121b16;
+  --card-bg: rgba(28, 41, 34, 0.82);
+  --lime: #d5e46a;
+  --lime-hover: #e2ef87;
+  --text-main: #f5f7f2;
+  --text-muted: #a3b19f;
+  --border: rgba(213, 228, 106, 0.2);
+  --border-light: rgba(255, 255, 255, 0.1);
+  --btn-bg: #22322a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg-dark);
+  color: var(--text-main);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background-image: 
+    radial-gradient(circle at 15% 20%, rgba(213, 228, 106, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 85% 80%, rgba(45, 74, 58, 0.25) 0%, transparent 50%),
+    linear-gradient(180deg, #0e1511 0%, #15201a 100%);
+}
+.card-wrapper {
+  width: 100%;
+  max-width: 440px;
+  background: var(--card-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(213, 228, 106, 0.1);
+  overflow: hidden;
+  position: relative;
+  animation: fadeIn 0.4s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.banner {
+  height: 110px;
+  background: linear-gradient(135deg, #1b2e23 0%, #2a4737 50%, #192a20 100%);
+  position: relative;
+  border-bottom: 1px solid var(--border-light);
+}
+.banner::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: radial-gradient(circle at top right, rgba(213, 228, 106, 0.25), transparent 70%);
+}
+.badge {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  background: rgba(18, 27, 22, 0.75);
+  border: 1px solid var(--border);
+  color: var(--lime);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 20px;
+  backdrop-filter: blur(8px);
+}
+.card-body {
+  padding: 0 24px 30px;
+  text-align: center;
+  position: relative;
+}
+.avatar-container {
+  margin-top: -55px;
+  margin-bottom: 16px;
+  position: relative;
+  display: inline-block;
+}
+.avatar {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: #18221d;
+  border: 3.5px solid var(--lime);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 38px;
+  color: var(--lime);
+  margin: 0 auto;
+  position: relative;
+}
+.status-indicator {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  background: #22c55e;
+  border: 3px solid #1c2922;
+  border-radius: 50%;
+}
+.name {
+  font-family: 'Manrope', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+.role {
+  color: var(--lime);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.company {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border-light);
+  margin-bottom: 16px;
+}
+.company img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+.bio {
+  color: #c9d5c4;
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin-bottom: 22px;
+  padding: 0 8px;
+}
+.action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 24px;
+}
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  border: none;
+  width: 100%;
+}
+.btn-primary {
+  background: var(--lime);
+  color: #121b16;
+  box-shadow: 0 4px 18px rgba(213, 228, 106, 0.25);
+}
+.btn-primary:hover {
+  background: var(--lime-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 22px rgba(213, 228, 106, 0.35);
+}
+.btn-secondary {
+  background: var(--btn-bg);
+  color: var(--text-main);
+  border: 1px solid var(--border-light);
+}
+.btn-secondary:hover {
+  background: #2b3e34;
+  border-color: rgba(213, 228, 106, 0.4);
+  transform: translateY(-2px);
+}
+.btn-whatsapp {
+  background: #25D366;
+  color: #0b2212;
+}
+.btn-whatsapp:hover {
+  background: #2ef378;
+  transform: translateY(-2px);
+}
+.contact-details {
+  background: rgba(18, 27, 22, 0.6);
+  border: 1px solid var(--border-light);
+  border-radius: 16px;
+  padding: 16px 18px;
+  text-align: left;
+  margin-bottom: 22px;
+}
+.contact-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.contact-row:last-child {
+  border-bottom: none;
+}
+.contact-icon {
+  width: 36px;
+  height: 36px;
+  background: rgba(213, 228, 106, 0.1);
+  color: var(--lime);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.contact-meta {
+  flex: 1;
+  min-width: 0;
+}
+.contact-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+.contact-value {
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 13.5px;
+  text-decoration: none;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.contact-value:hover {
+  color: var(--lime);
+}
+.card-footer {
+  border-top: 1px solid var(--border-light);
+  padding-top: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.card-footer a {
+  color: var(--lime);
+  text-decoration: none;
+  font-weight: 600;
+}
+.card-footer a:hover {
+  text-decoration: underline;
+}
+.save-notification {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: #d5e46a;
+  color: #121b16;
+  padding: 12px 24px;
+  border-radius: 30px;
+  font-weight: 700;
+  font-size: 13px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  transition: transform 0.3s ease;
+  z-index: 100;
+  pointer-events: none;
+}
+.save-notification.show {
+  transform: translateX(-50%) translateY(0);
+}
+</style>
+</head>
+<body>
+
+<div class="card-wrapper">
+  <div class="banner">
+    <div class="badge">Official Verified Card</div>
+  </div>
+
+  <div class="card-body">
+    <div class="avatar-container">
+      <div class="avatar">WY</div>
+      <div class="status-indicator" title="Available for projects"></div>
+    </div>
+
+    <h1 class="name">Wisdom Yevu</h1>
+    <div class="role">Data Science &amp; Digital Solutions Lead</div>
+    <div class="company">
+      <img src="icon-192.png" alt="Logo">
+      <span>Ukaab Engineers • Ghana 🇬🇭</span>
+    </div>
+
+    <p class="bio">
+      Leading modern digital experiences, AI solutions, data insights, and client partnerships at Ukaab Engineers.
+    </p>
+
+    <!-- Main Action Buttons -->
+    <div class="action-buttons">
+      <button class="btn btn-primary" id="vcard-btn" onclick="downloadVCard()">
+        <span>💾 Save Contact to Phone (.vcf)</span>
+      </button>
+      <a class="btn btn-whatsapp" href="https://wa.me/233546008949?text=Hello%20Wisdom,%20I%20got%20your%20digital%20business%20card%20and%20would%20like%20to%20connect!" target="_blank" rel="noopener noreferrer">
+        <span>💬 Message on WhatsApp</span>
+      </a>
+      <a class="btn btn-secondary" href="tel:+233546008949">
+        <span>📞 Call +233 54 600 8949</span>
+      </a>
+    </div>
+
+    <!-- Contact Info Block -->
+    <div class="contact-details">
+      <div class="contact-row">
+        <div class="contact-icon">📱</div>
+        <div class="contact-meta">
+          <div class="contact-label">Direct &amp; WhatsApp Helpline</div>
+          <a class="contact-value" href="tel:+233546008949">+233 54 600 8949</a>
+        </div>
+      </div>
+
+      <div class="contact-row">
+        <div class="contact-icon">📞</div>
+        <div class="contact-meta">
+          <div class="contact-label">Alternative Line</div>
+          <a class="contact-value" href="tel:+233202093415">+233 20 209 3415</a>
+        </div>
+      </div>
+
+      <div class="contact-row">
+        <div class="contact-icon">✉️</div>
+        <div class="contact-meta">
+          <div class="contact-label">Email Address</div>
+          <a class="contact-value" href="mailto:yevuwisdom8@gmail.com">yevuwisdom8@gmail.com</a>
+        </div>
+      </div>
+
+      <div class="contact-row">
+        <div class="contact-icon">🌐</div>
+        <div class="contact-meta">
+          <div class="contact-label">Official Website</div>
+          <a class="contact-value" href="https://ukaab-engineers.vercel.app/" target="_blank" rel="noopener noreferrer">ukaab-engineers.vercel.app</a>
+        </div>
+      </div>
+
+      <div class="contact-row">
+        <div class="contact-icon">📍</div>
+        <div class="contact-meta">
+          <div class="contact-label">Location</div>
+          <span class="contact-value">Accra, Greater Accra, Ghana</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-footer">
+      <span>Ukaab Engineers</span>
+      <a href="/">← Back to Main Website</a>
+    </div>
+  </div>
+</div>
+
+<div id="notification" class="save-notification">Contact card downloaded! Open it to save to contacts.</div>
+
+<script>
+function downloadVCard() {
+  const vcard = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    'N:Yevu;Wisdom;;;',
+    'FN:Wisdom Yevu',
+    'ORG:Ukaab Engineers',
+    'TITLE:Data Science & Digital Solutions Lead',
+    'TEL;TYPE=WORK,VOICE,pref:+233546008949',
+    'TEL;TYPE=CELL,VOICE:+233202093415',
+    'EMAIL;TYPE=PREF,INTERNET:yevuwisdom8@gmail.com',
+    'URL:https://ukaab-engineers.vercel.app/',
+    'ADR;TYPE=WORK:;;Accra;;Greater Accra;;Ghana',
+    'NOTE:Ukaab Engineers - Building construction, skilled trades & digital solutions in Ghana.',
+    'END:VCARD'
+  ].join('\r\n');
+
+  const blob = new Blob([vcard], { type: 'text/vcard;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Wisdom-Yevu-Ukaab-Engineers.vcf';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  const notif = document.getElementById('notification');
+  notif.classList.add('show');
+  setTimeout(() => notif.classList.remove('show'), 3500);
+}
+</script>
+
+</body>
+</html>
