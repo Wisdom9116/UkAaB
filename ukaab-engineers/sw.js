@@ -1,12 +1,17 @@
-const CACHE_NAME = 'ukaab-v1';
+const CACHE_NAME = 'ukaab-v1-icon2';
 const ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/favicon-16.png',
   '/favicon-32.png',
+  '/favicon-48.png',
+  '/favicon-96.png',
   '/icon-192.png',
+  '/icon-384.png',
   '/icon-512.png',
   '/apple-touch-icon.png',
+  '/wisdom-yevu.png',
   '/wisdom-yevu.png',
   '/hero.jpg',
   '/card.html',
